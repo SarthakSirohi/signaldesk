@@ -9,7 +9,8 @@ import { startIntake } from "./intake.js";
 const LOOP_INTERVAL_MS = 30_000;
 
 const config = loadConfig(process.env);
-const mongo = new MongoClient(config.mongodbUri);
+// Without a database, give up well within the 15 s that Compose allows for a clean shutdown.
+const mongo = new MongoClient(config.mongodbUri, { serverSelectionTimeoutMS: 5000 });
 const checks = dependencyChecks(config, mongo);
 const stopping = new AbortController();
 

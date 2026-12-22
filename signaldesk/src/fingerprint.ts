@@ -19,6 +19,7 @@ const CHANGING_DETAILS = [
   /(?<![a-z0-9])(?=[a-z0-9]{6})[a-z]*\d+[a-z]+\d[a-z0-9]*/gi,
   // ID of 8 or more characters after a prefix, with a letter after a digit: pay_kq7wzbtn.
   // Names ending in a number, such as db-postgres15, are not IDs.
+  // Rarely, a real name looks like an ID: my-s3uploader and my-s3downloader are treated as one.
   /(?<=[_-])(?=[a-z0-9]{8})[a-z]*\d+[a-z][a-z0-9]*/gi,
   // Hexadecimal ID of 8 or more characters with a digit anywhere
   /(?<![a-z0-9])(?=[a-f]*\d)[0-9a-f]{8,}(?![a-z0-9])/gi,
