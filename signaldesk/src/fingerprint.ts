@@ -17,6 +17,9 @@ const CHANGING_DETAILS = [
   /(?<![\w:])([0-9a-f]{1,4}:){7}[0-9a-f]{1,4}(?!\w)/gi,
   // ID of 6 or more characters with letters between digits, unlike "512bytes" or "oauth2callback"
   /(?<![a-z0-9])(?=[a-z0-9]{6})[a-z]*\d+[a-z]+\d[a-z0-9]*/gi,
+  // ID of 8 or more characters after a prefix, with a letter after a digit: pay_kq7wzbtn.
+  // Names ending in a number, such as db-postgres15, are not IDs.
+  /(?<=[_-])(?=[a-z0-9]{8})[a-z]*\d+[a-z][a-z0-9]*/gi,
   // Hexadecimal ID of 8 or more characters with a digit anywhere
   /(?<![a-z0-9])(?=[a-f]*\d)[0-9a-f]{8,}(?![a-z0-9])/gi,
   // IPv4 address or number, including 27.5 and 1,500

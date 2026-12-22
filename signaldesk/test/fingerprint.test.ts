@@ -15,6 +15,8 @@ describe("fingerprintErrorLog", () => {
     ["IPv6 addresses", "connect ECONNREFUSED ::1:3001", "connect ECONNREFUSED fe80::a1:3001"],
     ["numbers joined to a unit", "Read 64bytes", "Read 512bytes"],
     ["numbers with thousands separators", "Query took 1,500 ms", "Query took 900 ms"],
+    ["IDs with one digit", "Payment pay_kq7wzbtn declined", "Payment pay_m4xrtqpz declined"],
+    ["IDs that start with a digit", "Request req-7hqkzwbt failed", "Request req-kq7wzbtn failed"],
     ["IDs under 8 characters", "Order A1B2C3 failed", "Order D4E5F6 failed"],
     ["ports after an IPv6 address", "refused ::1:3001", "refused ::1:50213"],
     [
@@ -40,6 +42,7 @@ describe("fingerprintErrorLog", () => {
   it.each([
     ["Disk full", "Out of memory"],
     ["postgres15 is down", "rabbitmq3 is down"],
+    ["db-postgres15 is down", "db-rabbitmq3 is down"],
     ["oauth2callback failed", "base64decode failed"],
     ["Cannot reach std::cache", "Cannot reach std::queue"],
   ])("differs between different errors: %s / %s", (first, second) => {
