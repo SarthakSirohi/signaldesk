@@ -42,9 +42,9 @@ describe("groupErrorLog", () => {
     ]);
   });
 
-  it("creates a new incident for a repeat after 10 quiet minutes", async () => {
+  it("creates a new incident for a repeat after 5 quiet minutes", async () => {
     await groupErrorLog(db, diskFull, start);
-    await groupErrorLog(db, diskFull, minutesLater(10));
+    await groupErrorLog(db, diskFull, minutesLater(5));
 
     expect(await allIncidents()).toMatchObject([
       { isOpen: false, count: 1 },
@@ -52,18 +52,18 @@ describe("groupErrorLog", () => {
     ]);
   });
 
-  it("keeps one incident open while repeats are less than 10 minutes apart", async () => {
+  it("keeps one incident open while repeats are less than 5 minutes apart", async () => {
     await groupErrorLog(db, diskFull, start);
-    await groupErrorLog(db, diskFull, minutesLater(9));
-    await groupErrorLog(db, diskFull, minutesLater(18));
+    await groupErrorLog(db, diskFull, minutesLater(4));
+    await groupErrorLog(db, diskFull, minutesLater(8));
 
     expect(await allIncidents()).toMatchObject([{ isOpen: true, count: 3 }]);
   });
 
-  it("creates one new incident from simultaneous repeats after 10 quiet minutes", async () => {
+  it("creates one new incident from simultaneous repeats after 5 quiet minutes", async () => {
     await groupErrorLog(db, diskFull, start);
     await Promise.all(
-      Array.from({ length: 20 }, () => groupErrorLog(db, diskFull, minutesLater(10))),
+      Array.from({ length: 20 }, () => groupErrorLog(db, diskFull, minutesLater(5))),
     );
 
     expect(await allIncidents()).toMatchObject([
@@ -78,15 +78,15 @@ describe("closeQuietIncidents", () => {
     await groupErrorLog(db, diskFull, start);
     await incidents(db).updateOne({}, { $set: { status } });
 
-    await closeQuietIncidents(db, minutesLater(10));
+    await closeQuietIncidents(db, minutesLater(5));
 
     expect(await allIncidents()).toMatchObject([{ isOpen: false, status }]);
   });
 
-  it("leaves an incident open before 10 quiet minutes have passed", async () => {
+  it("leaves an incident open before 5 quiet minutes have passed", async () => {
     await groupErrorLog(db, diskFull, start);
 
-    await closeQuietIncidents(db, minutesLater(9));
+    await closeQuietIncidents(db, minutesLater(4));
 
     expect(await allIncidents()).toMatchObject([{ isOpen: true }]);
   });

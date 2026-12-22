@@ -7,7 +7,7 @@ export interface ErrorLog {
   text: string;
 }
 
-const QUIET_PERIOD_MS = 10 * 60 * 1000;
+const QUIET_PERIOD_MS = 5 * 60 * 1000;
 const DUPLICATE_KEY = 11000;
 
 /** Adds an error log to its open incident, or creates the incident when none is open. */
@@ -40,7 +40,7 @@ export async function groupErrorLog(db: Db, log: ErrorLog, now: Date): Promise<v
   }
 }
 
-/** Closes every incident that had 10 quiet minutes, whatever its status. Returns how many. */
+/** Closes every incident that had 5 quiet minutes, whatever its status. Returns how many. */
 export async function closeQuietIncidents(db: Db, now: Date): Promise<number> {
   const result = await incidents(db).updateMany(openButQuiet(now), { $set: { isOpen: false } });
   return result.modifiedCount;

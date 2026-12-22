@@ -6,4 +6,4 @@ An incident can finish triage while its error is still repeating, or go quiet wh
 
 - A repeat of a DONE incident that is still open only raises its count and makes no new LLM call.
 - An incident can be closed and still be NEEDS_REVIEW.
-- The same fingerprint creates a new incident after 10 quiet minutes.
+- The same fingerprint creates a new incident after 5 quiet minutes.

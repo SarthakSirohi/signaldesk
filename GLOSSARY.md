@@ -35,7 +35,7 @@ An incident that still absorbs new error logs with its fingerprint. A ticket's i
 _Avoid_: Active, pending, unresolved
 
 **Closed incident**:
-An incident that had 10 quiet minutes and no longer absorbs error logs. It may still be waiting for review.
+An incident that had 5 quiet minutes and no longer absorbs error logs. It may still be waiting for review.
 _Avoid_: Resolved, done
 
 ### Triage
