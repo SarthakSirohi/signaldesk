@@ -2,10 +2,10 @@ import { z } from "zod";
 
 const settingsSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535),
-  MONGODB_URI: z.string().regex(/^mongodb(\+srv)?:\/\//, "must start with mongodb://"),
+  MONGODB_URI: z.string().regex(/^mongodb:\/\//, "must start with mongodb://"),
   KAFKA_BROKER: z.string().regex(/^[^\s:]+:\d+$/, "must look like host:port"),
   OLLAMA_URL: z.url({ protocol: /^https?$/ }),
-  OLLAMA_MODEL: z.string().min(1),
+  OLLAMA_MODEL: z.string().regex(/^[^\s:]+:[^\s:]+$/, "must be name:tag, as shown by: ollama list"),
 });
 
 export interface Config {

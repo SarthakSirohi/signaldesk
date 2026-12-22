@@ -11,7 +11,7 @@ export function dependencyChecks(
 ): Record<"mongodb" | "kafka" | "ollama", Check> {
   return {
     mongodb: async () => {
-      await mongo.db().command({ ping: 1 });
+      await mongo.db().command({ ping: 1 }, { timeoutMS: 3000 });
     },
     kafka: () => checkKafka(config.kafkaBroker),
     ollama: () => checkOllama(config),

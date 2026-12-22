@@ -26,6 +26,10 @@ describe("loadConfig", () => {
     expect(() => loadConfig(env)).toThrow(/PORT[^]*OLLAMA_URL[^]*OLLAMA_MODEL/);
   });
 
+  it("rejects a model name without a tag, because Ollama lists models with one", () => {
+    expect(() => loadConfig({ ...validEnv, OLLAMA_MODEL: "llama3.2" })).toThrow(/OLLAMA_MODEL/);
+  });
+
   it("does not repeat a rejected value, because it may hold a secret", () => {
     const env = { ...validEnv, MONGODB_URI: "postgres://user:hunter2@db/signaldesk" };
 
