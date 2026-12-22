@@ -1,0 +1,76 @@
+import { z } from "zod";
+import type { Config } from "./config.js";
+
+type OllamaConfig = Pick<Config, "ollamaUrl" | "ollamaModel">;
+
+const LLM_TIMEOUT_MS = 2 * 60 * 1000;
+const CONTEXT_TOKENS = 4096;
+
+const modelListSchema = z.object({ models: z.array(z.object({ name: z.string() })) });
+const chatReplySchema = z.object({ message: z.object({ content: z.string() }) });
+const loadedModelsSchema = z.object({
+  models: z.array(z.object({ name: z.string(), size: z.number(), size_vram: z.number() })),
+});
+
+/** Rejects when Ollama can't be reached or doesn't have the configured model. */
+export async function checkOllama(config: OllamaConfig): Promise<void> {
+  const { models } = modelListSchema.parse(await callOllama(config, "/api/tags"));
+
+  if (!models.some((model) => model.name === config.ollamaModel)) {
+    throw new Error(
+      `Ollama is running but has no model named ${config.ollamaModel}; run: ollama pull ${config.ollamaModel}`,
+    );
+  }
+}
+
+/** Asks the LLM for JSON. The one schema both shapes the reply and validates it. */
+export async function askForJson<Schema extends z.ZodType>(
+  config: OllamaConfig,
+  schema: Schema,
+  prompt: string,
+): Promise<z.output<Schema>> {
+  const reply = await callOllama(config, "/api/chat", {
+    model: config.ollamaModel,
+    messages: [{ role: "user", content: prompt }],
+    format: z.toJSONSchema(schema),
+    stream: false,
+    options: { temperature: 0, num_ctx: CONTEXT_TOKENS },
+  });
+
+  return schema.parse(JSON.parse(chatReplySchema.parse(reply).message.content));
+}
+
+/** The memory used by the loaded model, or undefined when it isn't loaded. */
+export async function getModelMemory(
+  config: OllamaConfig,
+): Promise<{ totalBytes: number; gpuBytes: number } | undefined> {
+  const { models } = loadedModelsSchema.parse(await callOllama(config, "/api/ps"));
+  const model = models.find(({ name }) => name === config.ollamaModel);
+
+  return model && { totalBytes: model.size, gpuBytes: model.size_vram };
+}
+
+async function callOllama(config: OllamaConfig, path: string, body?: object): Promise<unknown> {
+  let response: Response;
+  try {
+    response = await fetch(new URL(path, config.ollamaUrl), {
+      method: body ? "POST" : "GET",
+      body: body && JSON.stringify(body),
+      signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
+    });
+  } catch (error) {
+    // fetch only says "fetch failed"; the useful reason is in its cause.
+    const cause = error instanceof Error && error.cause ? error.cause : error;
+    throw new Error(`Cannot reach Ollama at ${config.ollamaUrl} (${describe(cause)})`);
+  }
+
+  if (!response.ok) {
+    throw new Error(`Ollama answered ${response.status}: ${await response.text()}`);
+  }
+  return response.json();
+}
+
+function describe(cause: unknown): string {
+  if (!(cause instanceof Error)) return String(cause);
+  return (cause as NodeJS.ErrnoException).code?.toString() || cause.message;
+}

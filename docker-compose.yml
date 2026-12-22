@@ -167,6 +167,72 @@ services:
       log-creator-2:
         condition: service_healthy
 
+  # SignalDesk's own database: the pipeline's MongoDB has no vector search.
+  signaldesk-mongodb:
+    image: mongodb/mongodb-atlas-local:8.0.37
+    # The replica set remembers this name, so it must not change between runs.
+    hostname: signaldesk-mongodb
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:27018:27017"
+    volumes:
+      - signaldesk_mongodb_data:/data/db
+      - signaldesk_mongodb_config:/data/configdb
+      - signaldesk_mongodb_search:/data/mongot
+
+  # Creates the tickets topic and the database indexes, then exits.
+  signaldesk-init:
+    build: ./signaldesk
+    command: ["node", "dist/init.js"]
+    restart: "no"
+    environment: &signaldesk-environment
+      PORT: "8010"
+      MONGODB_URI: mongodb://signaldesk-mongodb:27017/signaldesk?directConnection=true
+      KAFKA_BROKER: kafka:9092
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:4b-instruct}
+    depends_on:
+      kafka:
+        condition: service_healthy
+      signaldesk-mongodb:
+        condition: service_healthy
+
+  signaldesk-api:
+    build: ./signaldesk
+    restart: unless-stopped
+    ports:
+      - "8010:8010"
+    environment: *signaldesk-environment
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      signaldesk-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:8010/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  signaldesk-worker:
+    build: ./signaldesk
+    command: ["node", "dist/worker.js"]
+    restart: unless-stopped
+    environment: *signaldesk-environment
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      signaldesk-init:
+        condition: service_completed_successfully
+
 volumes:
   mongodb_data:
   kafka_data:
+  signaldesk_mongodb_data:
+  signaldesk_mongodb_config:
+  signaldesk_mongodb_search:
