@@ -1,5 +1,5 @@
-import { type Db, MongoServerError } from "mongodb";
-import { incidents } from "./database.js";
+import type { Db } from "mongodb";
+import { incidents, isDuplicateKey } from "./database.js";
 import { fingerprintErrorLog } from "./fingerprint.js";
 
 export interface ErrorLog {
@@ -8,7 +8,6 @@ export interface ErrorLog {
 }
 
 const QUIET_PERIOD_MS = 5 * 60 * 1000;
-const DUPLICATE_KEY = 11000;
 
 /** Adds an error log to its open incident, or creates the incident when none is open. */
 export async function groupErrorLog(db: Db, log: ErrorLog, now: Date): Promise<void> {
@@ -35,7 +34,7 @@ export async function groupErrorLog(db: Db, log: ErrorLog, now: Date): Promise<v
     await addToOpenIncident();
   } catch (error) {
     // Another repeat created the incident at the same moment, so now there is one to add to.
-    if (!(error instanceof MongoServerError && error.code === DUPLICATE_KEY)) throw error;
+    if (!isDuplicateKey(error)) throw error;
     await addToOpenIncident();
   }
 }

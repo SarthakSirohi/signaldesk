@@ -1,22 +1,49 @@
-import express from "express";
+import { randomUUID } from "node:crypto";
+import express, { type ErrorRequestHandler } from "express";
 import { MongoClient, ObjectId, type WithId } from "mongodb";
 import { z } from "zod";
 import { loadConfig } from "./config.js";
 import { type Incident, INCIDENT_STATUSES, incidents } from "./database.js";
 import { dependencyChecks } from "./dependencies.js";
 import { getHealth } from "./health.js";
+import { createTicketProducer, publishTicket } from "./kafka.js";
+import { submittedTicketSchema } from "./tickets.js";
 
 const config = loadConfig(process.env);
 const mongo = new MongoClient(config.mongodbUri);
+const ticketProducer = createTicketProducer(config.kafkaBroker);
 const checks = dependencyChecks(config, mongo);
 
 const listQuerySchema = z.object({ status: z.enum(INCIDENT_STATUSES).optional() });
 
 const app = express();
+app.use(express.json());
 
 // Always 200 while the API itself runs: the body says which dependency is down.
 app.get("/health", async (_req, res) => {
   res.json(await getHealth(checks));
+});
+
+app.post("/tickets", async (req, res) => {
+  const submitted = submittedTicketSchema.safeParse(req.body);
+  if (!submitted.success) {
+    const problems = submitted.error.issues.map(
+      ({ path, message }) => `${path.join(".") || "the ticket"} ${message}`,
+    );
+    res.status(400).json({ error: problems.join("; ") });
+    return;
+  }
+
+  const ticket = { id: randomUUID(), ...submitted.data };
+  try {
+    await publishTicket(ticketProducer, ticket);
+  } catch (error) {
+    console.error("Could not publish a ticket:", error);
+    res.status(503).json({ error: "The ticket could not be saved, please try again" });
+    return;
+  }
+  // 202: the worker creates the incident a moment later.
+  res.status(202).json({ ticketId: ticket.id });
 });
 
 app.get("/incidents", async (req, res) => {
@@ -51,11 +78,23 @@ function toResponse({ _id, ...incident }: WithId<Incident>) {
   return { id: _id, ...incident };
 }
 
+// Express would otherwise answer with an HTML page, such as when the request is not valid JSON.
+const handleError: ErrorRequestHandler = (error, _req, res, next) => {
+  if (res.headersSent) return next(error);
+
+  const isClientError = error.status >= 400 && error.status < 500;
+  if (!isClientError) console.error("Request failed:", error);
+  res
+    .status(isClientError ? error.status : 500)
+    .json({ error: isClientError ? error.message : "Internal server error" });
+};
+app.use(handleError);
+
 const server = app.listen(config.port, (error) => {
   if (error) throw error;
   console.log(`SignalDesk API is running on port ${config.port}`);
 });
 
 process.once("SIGTERM", () => {
-  server.close(() => void mongo.close());
+  server.close(() => void Promise.all([ticketProducer.disconnect(), mongo.close()]));
 });
