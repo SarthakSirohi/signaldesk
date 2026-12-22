@@ -223,6 +223,8 @@ services:
     build: ./signaldesk
     command: ["node", "dist/worker.js"]
     restart: unless-stopped
+    # Time to leave the Kafka group. If killed first, the next worker waits about 30 s to join.
+    stop_grace_period: 15s
     environment: *signaldesk-environment
     extra_hosts:
       - "host.docker.internal:host-gateway"
