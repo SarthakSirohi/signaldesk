@@ -1,4 +1,5 @@
 import { type Collection, type Db, MongoServerError } from "mongodb";
+import type { Ticket } from "./tickets.js";
 
 export const INCIDENT_STATUSES = [
   "NEW",
@@ -19,7 +20,7 @@ export interface Incident {
   /** The original text of the first error log, or the ticket's subject and body. */
   text: string;
   /** Only on a ticket's incident. */
-  ticket?: { id: string; subject: string; body: string };
+  ticket?: Ticket;
   count: number;
   firstSeenAt: Date;
   lastSeenAt: Date;

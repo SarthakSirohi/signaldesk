@@ -17,7 +17,8 @@ const checks = dependencyChecks(config, mongo);
 const listQuerySchema = z.object({ status: z.enum(INCIDENT_STATUSES).optional() });
 
 const app = express();
-app.use(express.json());
+// Not strict, so that JSON such as "hi" reaches our own validation and its clearer message.
+app.use(express.json({ strict: false }));
 
 // Always 200 while the API itself runs: the body says which dependency is down.
 app.get("/health", async (_req, res) => {
@@ -39,7 +40,8 @@ app.post("/tickets", async (req, res) => {
     await publishTicket(ticketProducer, ticket);
   } catch (error) {
     console.error("Could not publish a ticket:", error);
-    res.status(503).json({ error: "The ticket could not be saved, please try again" });
+    // Kafka may have stored it without answering, so this must not claim that it is lost.
+    res.status(503).json({ error: "The ticket may not have been saved, please try again" });
     return;
   }
   // 202: the worker creates the incident a moment later.

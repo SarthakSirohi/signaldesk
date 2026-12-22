@@ -33,22 +33,21 @@ export async function startIntake(broker: string, db: Db): Promise<Consumer> {
 
   await consumer.run({
     eachMessage: async ({ topic, partition, message }) => {
-      let errorLog: ErrorLog | undefined;
-      let ticket: Ticket | undefined;
+      let signal: ErrorLog | Ticket | undefined;
       try {
-        if (topic === TICKETS_TOPIC) ticket = ticketSchema.parse(readJson(message.value));
-        else errorLog = readErrorLog(message.value);
+        signal = topic === TICKETS_TOPIC ? readTicket(message.value) : readErrorLog(message.value);
       } catch (error) {
         const reason = error instanceof z.ZodError ? z.prettifyError(error) : String(error);
         console.warn(`Skipped invalid message ${topic}/${partition}/${message.offset}: ${reason}`);
         return;
       }
+      if (!signal) return;
 
       // Quiet time is measured by arrival, not by the log's own timestamp: partitions arrive out
       // of order. After worker downtime, waiting logs therefore all count as arriving now.
       // A database error is not caught, so KafkaJS delivers the message again.
-      if (errorLog) await groupErrorLog(db, errorLog, new Date());
-      if (ticket) await createTicketIncident(db, ticket, new Date());
+      if ("machine" in signal) await groupErrorLog(db, signal, new Date());
+      else await createTicketIncident(db, signal, new Date());
     },
   });
 
@@ -59,6 +58,11 @@ export async function startIntake(broker: string, db: Db): Promise<Consumer> {
 function readErrorLog(value: Buffer | null): ErrorLog | undefined {
   const log = logSchema.parse(readJson(value));
   return log.level === "ERROR" ? { machine: log.machine_id, text: log.message } : undefined;
+}
+
+/** Throws when the ticket is invalid. */
+function readTicket(value: Buffer | null): Ticket {
+  return ticketSchema.parse(readJson(value));
 }
 
 function readJson(value: Buffer | null): unknown {

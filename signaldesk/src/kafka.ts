@@ -24,12 +24,13 @@ export async function checkKafka(broker: string): Promise<void> {
   }
 }
 
-/** Few retries, because a support user is waiting for the answer. */
+/** Gives up within about 10 seconds, because a support user is waiting for the answer. */
 export function createTicketProducer(broker: string): Producer {
   return new Kafka({
     clientId: "signaldesk-api",
     brokers: [broker],
     connectionTimeout: 2000,
+    requestTimeout: 3000,
     retry: { retries: 2 },
   }).producer({ createPartitioner: Partitioners.DefaultPartitioner });
 }

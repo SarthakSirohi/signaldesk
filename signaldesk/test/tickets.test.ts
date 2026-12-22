@@ -44,7 +44,7 @@ describe("createTicketIncident", () => {
     ]);
   });
 
-  it("changes nothing when an open ticket is delivered again", async () => {
+  it("changes nothing when a ticket is delivered again while its incident is open", async () => {
     const ticket = { id: "ticket-1", ...chargedTwice };
     await createTicketIncident(db, ticket, start);
     await createTicketIncident(db, ticket, new Date(start.getTime() + 60_000));

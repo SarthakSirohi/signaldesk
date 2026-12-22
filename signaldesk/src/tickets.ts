@@ -27,7 +27,7 @@ export async function createTicketIncident(db: Db, ticket: Ticket, now: Date): P
           status: "NEW",
           source: "ticket",
           text: `${subject}\n\n${body}`,
-          ticket: { id, subject, body },
+          ticket,
           count: 1,
           firstSeenAt: now,
           lastSeenAt: now,
