@@ -23,19 +23,19 @@ Where a signal came from: the machine for an error log, or simply "ticket" for a
 _Avoid_: Origin (see Seed entry and Review entry), service
 
 **Fingerprint**:
-The identity shared by signals from the same source whose text differs only in changeable details such as IDs, numbers, IPs and timestamps.
+The identity that decides which incident a signal belongs to. Error logs from the same machine share one when their text differs only in changeable details such as IDs, numbers, IPs and timestamps. Every ticket has its own.
 _Avoid_: Signature, duplicate key
 
 **Incident**:
-One problem to triage, representing one or more signals with the same fingerprint.
+One problem to triage, representing either one or more error logs with the same fingerprint, or exactly one ticket.
 _Avoid_: Alert, job, issue
 
 **Open incident**:
-An incident that still absorbs new signals with its fingerprint. Being open says nothing about whether its triage is finished.
+An incident that still absorbs new error logs with its fingerprint. A ticket's incident never absorbs another ticket. Being open says nothing about whether its triage is finished.
 _Avoid_: Active, pending, unresolved
 
 **Closed incident**:
-An incident that had 10 quiet minutes and no longer absorbs signals. It may still be waiting for review.
+An incident that had 10 quiet minutes and no longer absorbs error logs. It may still be waiting for review.
 _Avoid_: Resolved, done
 
 ### Triage
