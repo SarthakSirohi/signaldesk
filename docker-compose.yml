@@ -227,6 +227,9 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
+      # Creates the logs topic that the worker reads.
+      kafka-init:
+        condition: service_completed_successfully
       signaldesk-init:
         condition: service_completed_successfully
 

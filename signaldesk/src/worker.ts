@@ -2,9 +2,11 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { MongoClient } from "mongodb";
 import { loadConfig } from "./config.js";
 import { dependencyChecks } from "./dependencies.js";
+import { closeQuietIncidents } from "./grouping.js";
 import { getHealth } from "./health.js";
+import { startIntake } from "./intake.js";
 
-const HEALTH_INTERVAL_MS = 30_000;
+const CHECK_INTERVAL_MS = 30_000;
 
 const config = loadConfig(process.env);
 const mongo = new MongoClient(config.mongodbUri);
@@ -13,9 +15,10 @@ const stopping = new AbortController();
 
 process.once("SIGTERM", () => stopping.abort());
 
+const intake = await startIntake(config.kafkaBroker, mongo.db());
 console.log("SignalDesk worker is running");
 
-// For now the worker only logs its dependencies' health, whenever it changes.
+// Intake runs in the background. This loop closes quiet incidents and logs health changes.
 let lastHealth = "";
 while (!stopping.signal.aborted) {
   const health = JSON.stringify(await getHealth(checks));
@@ -23,7 +26,16 @@ while (!stopping.signal.aborted) {
     console.log("Health:", health);
     lastHealth = health;
   }
-  await sleep(HEALTH_INTERVAL_MS, undefined, { signal: stopping.signal }).catch(() => {});
+
+  try {
+    const closed = await closeQuietIncidents(mongo.db(), new Date());
+    if (closed > 0) console.log(`Closed ${closed} quiet incident(s)`);
+  } catch (error) {
+    console.error("Could not close quiet incidents, will try again:", error);
+  }
+
+  await sleep(CHECK_INTERVAL_MS, undefined, { signal: stopping.signal }).catch(() => {});
 }
 
+await intake.disconnect();
 await mongo.close();

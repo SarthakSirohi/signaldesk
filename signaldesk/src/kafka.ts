@@ -1,5 +1,7 @@
 import { Kafka, logLevel } from "kafkajs";
 
+/** The pipeline's own topic, created by its kafka-init container. */
+export const LOGS_TOPIC = "logs";
 export const TICKETS_TOPIC = "tickets";
 
 /** Rejects when the broker can't be reached. */
