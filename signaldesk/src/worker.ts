@@ -6,7 +6,7 @@ import { closeQuietIncidents } from "./grouping.js";
 import { getHealth } from "./health.js";
 import { startIntake } from "./intake.js";
 
-const CHECK_INTERVAL_MS = 30_000;
+const LOOP_INTERVAL_MS = 30_000;
 
 const config = loadConfig(process.env);
 const mongo = new MongoClient(config.mongodbUri);
@@ -34,7 +34,7 @@ while (!stopping.signal.aborted) {
     console.error("Could not close quiet incidents, will try again:", error);
   }
 
-  await sleep(CHECK_INTERVAL_MS, undefined, { signal: stopping.signal }).catch(() => {});
+  await sleep(LOOP_INTERVAL_MS, undefined, { signal: stopping.signal }).catch(() => {});
 }
 
 await intake.disconnect();

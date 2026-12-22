@@ -7,7 +7,7 @@ export interface ErrorLog {
   text: string;
 }
 
-const QUIET_MS = 10 * 60 * 1000;
+const QUIET_PERIOD_MS = 10 * 60 * 1000;
 const DUPLICATE_KEY = 11000;
 
 /** Adds an error log to its open incident, or creates the incident when none is open. */
@@ -47,5 +47,5 @@ export async function closeQuietIncidents(db: Db, now: Date): Promise<number> {
 }
 
 function openButQuiet(now: Date) {
-  return { isOpen: true, lastSeenAt: { $lte: new Date(now.getTime() - QUIET_MS) } };
+  return { isOpen: true, lastSeenAt: { $lte: new Date(now.getTime() - QUIET_PERIOD_MS) } };
 }

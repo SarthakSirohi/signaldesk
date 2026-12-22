@@ -25,7 +25,7 @@ export async function startIntake(broker: string, db: Db): Promise<Consumer> {
   });
 
   await consumer.connect();
-  // Only matters on the first start: after that, Kafka remembers the group's position.
+  // Skips old history on the first start. Later starts continue from the group's saved position.
   await consumer.subscribe({ topic: LOGS_TOPIC, fromBeginning: false });
 
   await consumer.run({
@@ -39,6 +39,8 @@ export async function startIntake(broker: string, db: Db): Promise<Consumer> {
         return;
       }
 
+      // Quiet time is measured by arrival, not by the log's own timestamp: partitions arrive out
+      // of order. After worker downtime, waiting logs therefore all count as arriving now.
       // A database error is not caught, so KafkaJS delivers the message again.
       if (errorLog) await groupErrorLog(db, errorLog, new Date());
     },

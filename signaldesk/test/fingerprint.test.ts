@@ -13,6 +13,15 @@ describe("fingerprintErrorLog", () => {
     ["an ID that happens to be all digits", "Commit 7fa81b2c failed", "Commit 12345678 failed"],
     ["IPv4 addresses", "connect ECONNREFUSED 172.18.0.5:3002", "connect ECONNREFUSED 10.0.0.12:3002"],
     ["IPv6 addresses", "connect ECONNREFUSED ::1:3001", "connect ECONNREFUSED fe80::a1:3001"],
+    ["numbers joined to a unit", "Read 64bytes", "Read 512bytes"],
+    ["numbers with thousands separators", "Query took 1,500 ms", "Query took 900 ms"],
+    ["IDs under 8 characters", "Order A1B2C3 failed", "Order D4E5F6 failed"],
+    ["ports after an IPv6 address", "refused ::1:3001", "refused ::1:50213"],
+    [
+      "HTTP dates",
+      "Expired Wed, 23 Dec 2026 10:15:00 GMT",
+      "Expired Thu, 01 Jan 2026 09:05:00 GMT",
+    ],
     [
       "timestamps",
       "Token expired at 2026-12-23T10:15:00.123Z",
@@ -31,6 +40,7 @@ describe("fingerprintErrorLog", () => {
   it.each([
     ["Disk full", "Out of memory"],
     ["postgres15 is down", "rabbitmq3 is down"],
+    ["oauth2callback failed", "base64decode failed"],
     ["Cannot reach std::cache", "Cannot reach std::queue"],
   ])("differs between different errors: %s / %s", (first, second) => {
     expect(fingerprintErrorLog("web-1", first)).not.toBe(fingerprintErrorLog("web-1", second));
