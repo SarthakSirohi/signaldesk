@@ -1,5 +1,6 @@
 import { type Collection, type Db, MongoServerError } from "mongodb";
 import type { Classification } from "./classifier.js";
+import type { Example } from "./knowledgeBase.js";
 import type { Ticket } from "./tickets.js";
 
 export const INCIDENT_STATUSES = [
@@ -33,6 +34,8 @@ export interface Incident {
    */
   claimableAt?: Date;
   classification?: Classification;
+  /** The examples that the LLM was shown, best first. */
+  examples?: Example[];
   /** Why the latest failed try failed. Kept after a later success. */
   lastError?: string;
 }

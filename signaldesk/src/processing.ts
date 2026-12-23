@@ -1,6 +1,6 @@
 import type { Db, UpdateFilter, WithId } from "mongodb";
-import type { Classification, Classify } from "./classifier.js";
 import { type Incident, incidents } from "./database.js";
+import type { Triage, TriageResult } from "./triage.js";
 
 // Must stay longer than the 2-minute LLM timeout (ADR 0001).
 const LOCK_MS = 5 * 60 * 1000;
@@ -20,23 +20,23 @@ export interface ProcessedIncident {
 /** Claims and classifies one incident. Returns null when none can be claimed. */
 export async function processNextIncident(
   db: Db,
-  classify: Classify,
+  triage: Triage,
   getNow = () => new Date(),
   stopping?: AbortSignal,
 ): Promise<ProcessedIncident | null> {
   const incident = await claimIncident(db, getNow());
   if (!incident) return null;
 
-  let classification: Classification;
+  let result: TriageResult;
   try {
-    classification = await classify(incident.text);
+    result = await triage(incident.text);
   } catch (error) {
     if (stopping?.aborted) return giveBack(db, incident, getNow());
     return recordFailure(db, incident, error, getNow());
   }
 
   const saved = await finishClaim(db, incident, {
-    $set: { status: "DONE", classification },
+    $set: { status: "DONE", ...result },
     $unset: { claimableAt: "" },
   });
   return { incident, outcome: saved ? "done" : "lock lost" };

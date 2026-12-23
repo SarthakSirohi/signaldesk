@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { CATEGORIES, type Category, type Priority } from "../classifier.js";
-import type { DatasetTicket } from "./dataset.js";
+import { type DatasetTicket, textOf } from "./dataset.js";
+import { overlapOf, wordsOf } from "./nearCopy.js";
 
 const THRESHOLD_TICKETS = 35;
 const TOTAL_TICKETS = 105;
@@ -17,16 +18,16 @@ export interface EvaluationItem {
   priority: Priority;
 }
 
-type LabelledTicket = DatasetTicket & { category: Category };
+export type LabelledTicket = DatasetTicket & { category: Category };
 
 /** Selects the 105 evaluation items. The same tickets always give the same items. */
 export function selectItems(tickets: DatasetTicket[]): EvaluationItem[] {
-  return pickEvenly(tickets).map(({ id, subject, body, category, priority }, index) => ({
-    id,
+  return pickEvenly(tickets).map((ticket, index) => ({
+    id: ticket.id,
     split: index < THRESHOLD_TICKETS ? "threshold" : "test",
-    text: `${subject}\n\n${body}`,
-    category,
-    priority,
+    text: textOf(ticket),
+    category: ticket.category,
+    priority: ticket.priority,
   }));
 }
 
@@ -57,19 +58,11 @@ function pickEvenly(tickets: DatasetTicket[]): LabelledTicket[] {
 
 /** The dataset repeats some tickets with a few words changed. */
 function isNearCopy(a: DatasetTicket, b: DatasetTicket): boolean {
-  const wordsOfA = wordsOf(a);
-  const wordsOfB = wordsOf(b);
-  const shared = [...wordsOfA].filter((word) => wordsOfB.has(word)).length;
-  const total = wordsOfA.size + wordsOfB.size - shared;
-  return shared / total > NEAR_COPY_SHARE;
-}
-
-function wordsOf({ subject, body }: DatasetTicket): Set<string> {
-  return new Set(`${subject} ${body}`.toLowerCase().match(/[a-z0-9]+/g));
+  return overlapOf(wordsOf(textOf(a)), wordsOf(textOf(b))) > NEAR_COPY_SHARE;
 }
 
 /** Mixes items in an order that looks random but depends only on their IDs. */
-function shuffle<Item extends { id: string }>(items: Item[]): Item[] {
+export function shuffle<Item extends { id: string }>(items: Item[]): Item[] {
   return items
     .map((item) => ({ item, position: hash(item.id) }))
     .sort((a, b) => (a.position < b.position ? -1 : 1))

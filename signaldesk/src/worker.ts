@@ -3,10 +3,12 @@ import { MongoClient } from "mongodb";
 import { createClassifier } from "./classifier.js";
 import { loadConfig } from "./config.js";
 import { dependencyChecks } from "./dependencies.js";
+import { loadEmbedder } from "./embedder.js";
 import { closeQuietIncidents } from "./grouping.js";
 import { getHealth } from "./health.js";
 import { startIntake } from "./intake.js";
 import { processNextIncident } from "./processing.js";
+import { createTriage } from "./triage.js";
 
 const HEALTH_INTERVAL_MS = 30_000;
 const CLAIM_INTERVAL_MS = 1000;
@@ -16,10 +18,12 @@ const config = loadConfig(process.env);
 const mongo = new MongoClient(config.mongodbUri, { serverSelectionTimeoutMS: 5000 });
 const checks = dependencyChecks(config, mongo);
 const stopping = new AbortController();
+process.once("SIGTERM", () => stopping.abort());
+
 // A call can take up to 2 minutes, so stopping the worker cancels it.
 const classify = createClassifier(config, stopping.signal);
-
-process.once("SIGTERM", () => stopping.abort());
+const embed = await loadEmbedder(config.modelCacheDir);
+const triage = createTriage(mongo.db(), embed, classify);
 
 const intake = await startIntake(config.kafkaBroker, mongo.db());
 const processing = processIncidents();
@@ -54,7 +58,7 @@ async function processIncidents(): Promise<void> {
     try {
       const processed = await processNextIncident(
         mongo.db(),
-        classify,
+        triage,
         () => new Date(),
         stopping.signal,
       );

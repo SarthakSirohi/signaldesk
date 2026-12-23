@@ -21,6 +21,7 @@ export function useTestDatabase(name: string) {
     await incidents(db).deleteMany({});
   });
   afterAll(async () => {
+    await db.dropDatabase();
     await mongo.close();
   });
 

@@ -191,6 +191,7 @@ services:
       KAFKA_BROKER: kafka:9092
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:4b-instruct}
+      MODEL_CACHE_DIR: /models
     depends_on:
       kafka:
         condition: service_healthy
@@ -226,6 +227,8 @@ services:
     # Time to leave the Kafka group. If killed first, the next worker waits about 30 s to join.
     stop_grace_period: 15s
     environment: *signaldesk-environment
+    volumes:
+      - signaldesk_models:/models
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -241,3 +244,4 @@ volumes:
   signaldesk_mongodb_data:
   signaldesk_mongodb_config:
   signaldesk_mongodb_search:
+  signaldesk_models:

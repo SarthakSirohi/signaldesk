@@ -7,6 +7,7 @@ const validEnv = {
   KAFKA_BROKER: "kafka:9092",
   OLLAMA_URL: "http://host.docker.internal:11434",
   OLLAMA_MODEL: "qwen3:4b-instruct",
+  MODEL_CACHE_DIR: "/models",
 };
 
 describe("loadConfig", () => {
@@ -17,6 +18,7 @@ describe("loadConfig", () => {
       kafkaBroker: "kafka:9092",
       ollamaUrl: "http://host.docker.internal:11434",
       ollamaModel: "qwen3:4b-instruct",
+      modelCacheDir: "/models",
     });
   });
 

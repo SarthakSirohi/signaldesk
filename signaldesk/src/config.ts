@@ -6,6 +6,7 @@ const settingsSchema = z.object({
   KAFKA_BROKER: z.string().regex(/^[^\s:]+:\d+$/, "must look like host:port"),
   OLLAMA_URL: z.url({ protocol: /^https?$/ }),
   OLLAMA_MODEL: z.string().regex(/^[^\s:]+:[^\s:]+$/, "must be name:tag, as shown by: ollama list"),
+  MODEL_CACHE_DIR: z.string().min(1),
 });
 
 export interface Config {
@@ -14,6 +15,8 @@ export interface Config {
   kafkaBroker: string;
   ollamaUrl: string;
   ollamaModel: string;
+  /** Where the embedding model's files are kept between restarts. */
+  modelCacheDir: string;
 }
 
 /** Reads the settings, or throws one error that names every bad one. */
@@ -35,5 +38,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     kafkaBroker: settings.KAFKA_BROKER,
     ollamaUrl: settings.OLLAMA_URL,
     ollamaModel: settings.OLLAMA_MODEL,
+    modelCacheDir: settings.MODEL_CACHE_DIR,
   };
 }

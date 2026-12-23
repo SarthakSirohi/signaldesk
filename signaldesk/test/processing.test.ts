@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { Classify } from "../src/classifier.js";
 import { incidents } from "../src/database.js";
 import { closeQuietIncidents, groupErrorLog } from "../src/grouping.js";
 import { claimIncident, processNextIncident } from "../src/processing.js";
 import { createTicketIncident } from "../src/tickets.js";
+import type { Triage } from "../src/triage.js";
 import { useTestDatabase } from "./testDatabase.js";
 
 const db = useTestDatabase("processing");
@@ -22,8 +22,14 @@ const outage = {
   llmConfidence: 0.9,
   reason: "The disk is full.",
 } as const;
-const succeeds: Classify = async () => outage;
-const fails: Classify = async () => {
+const similar = {
+  id: "ticket-9",
+  text: "No space left on device",
+  category: "outage",
+  priority: "P1",
+} as const;
+const succeeds: Triage = async () => ({ classification: outage, examples: [similar] });
+const fails: Triage = async () => {
   throw new Error("Ollama is not running");
 };
 const at = (seconds: number) => () => later(seconds);
@@ -83,16 +89,20 @@ describe("processNextIncident", () => {
     expect(await processNextIncident(db, succeeds, at(0))).toBeNull();
   });
 
-  it("classifies the incident's text and saves the result", async () => {
+  it("classifies the incident's text and saves the result with its examples", async () => {
     await groupErrorLog(db, diskFull, start);
-    const classifyByText: Classify = async (text) => ({ ...outage, reason: `Read: ${text}` });
+    const triageByText: Triage = async (text) => ({
+      classification: { ...outage, reason: `Read: ${text}` },
+      examples: [similar],
+    });
 
-    await processNextIncident(db, classifyByText, at(0));
+    await processNextIncident(db, triageByText, at(0));
 
     expect(await onlyIncident()).toMatchObject({
       status: "DONE",
       tries: 1,
       classification: { ...outage, reason: "Read: Disk full" },
+      examples: [similar],
     });
   });
 
@@ -131,7 +141,7 @@ describe("processNextIncident", () => {
   it("measures the retry delay from the failure, not from the claim", async () => {
     await groupErrorLog(db, diskFull, start);
     let now = start;
-    const failsAfterTwoMinutes: Classify = async () => {
+    const failsAfterTwoMinutes: Triage = async () => {
       now = later(120);
       throw new Error("The LLM took too long");
     };
@@ -145,7 +155,7 @@ describe("processNextIncident", () => {
   it("gives the incident back without using up a try when the worker is stopped", async () => {
     await groupErrorLog(db, diskFull, start);
     const stopping = new AbortController();
-    const stoppedMidway: Classify = async () => {
+    const stoppedMidway: Triage = async () => {
       stopping.abort();
       throw new Error("The call was cancelled");
     };
@@ -180,8 +190,8 @@ describe("processNextIncident", () => {
     it("keeps the newer result", async () => {
       await groupErrorLog(db, diskFull, start);
       const newer = { ...outage, reason: "The newer result" };
-      const overtaken: Classify = async (text) => {
-        await processNextIncident(db, async () => newer, at(LOCK_SECONDS));
+      const overtaken: Triage = async (text) => {
+        await processNextIncident(db, async () => ({ classification: newer, examples: [] }), at(LOCK_SECONDS));
         return lateAnswer(text);
       };
 
@@ -198,7 +208,7 @@ describe("processNextIncident", () => {
 
     it("does not end the claim of a second worker that is still busy", async () => {
       await groupErrorLog(db, diskFull, start);
-      const overtaken: Classify = async (text) => {
+      const overtaken: Triage = async (text) => {
         await claimIncident(db, later(LOCK_SECONDS));
         return lateAnswer(text);
       };
@@ -212,7 +222,7 @@ describe("processNextIncident", () => {
     it("leaves an incident that ran out of tries FAILED", async () => {
       await groupErrorLog(db, diskFull, start);
       for (const tries of [0, 1, 2]) await claimIncident(db, later(tries * LOCK_SECONDS));
-      const overtaken: Classify = async (text) => {
+      const overtaken: Triage = async (text) => {
         await claimIncident(db, later(4 * LOCK_SECONDS));
         return lateAnswer(text);
       };

@@ -13,6 +13,11 @@ export interface DatasetTicket {
   priority: Priority;
 }
 
+/** The ticket's text as its incident would have it. */
+export function textOf({ subject, body }: DatasetTicket): string {
+  return `${subject}\n\n${body}`;
+}
+
 const rowSchema = z.object({
   subject: z.string(),
   body: z.string(),
