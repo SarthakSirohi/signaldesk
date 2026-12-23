@@ -25,7 +25,7 @@ export interface Incident {
   count: number;
   firstSeenAt: Date;
   lastSeenAt: Date;
-  /** How many times a worker has claimed it. Also identifies the latest claim. */
+  /** How many claims count as tries: all but those given back. Also identifies the latest claim. */
   tries: number;
   /**
    * When a worker may claim it: at once, after a retry delay, or when the current lock expires.

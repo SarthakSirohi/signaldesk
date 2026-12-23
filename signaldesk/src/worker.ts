@@ -16,7 +16,7 @@ const config = loadConfig(process.env);
 const mongo = new MongoClient(config.mongodbUri, { serverSelectionTimeoutMS: 5000 });
 const checks = dependencyChecks(config, mongo);
 const stopping = new AbortController();
-// Stopping cancels a call in progress, which can take up to 2 minutes.
+// A call can take up to 2 minutes, so stopping the worker cancels it.
 const classify = createClassifier(config, stopping.signal);
 
 process.once("SIGTERM", () => stopping.abort());

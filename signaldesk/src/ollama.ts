@@ -28,22 +28,21 @@ export async function checkOllama(config: OllamaConfig): Promise<void> {
 export async function askForJson<Schema extends z.ZodType>(
   config: OllamaConfig,
   schema: Schema,
-  instructions: string,
-  input: string,
-  signal?: AbortSignal,
+  prompt: { instructions: string; input: string },
+  stopping?: AbortSignal,
 ): Promise<z.output<Schema>> {
   const request = {
     model: config.ollamaModel,
     messages: [
-      { role: "system", content: instructions },
-      { role: "user", content: input },
+      { role: "system", content: prompt.instructions },
+      { role: "user", content: prompt.input },
     ],
     format: z.toJSONSchema(schema),
     stream: false,
     think: false,
     options: { temperature: 0, num_ctx: CONTEXT_TOKENS },
   };
-  const reply = await callOllama(config, "/api/chat", LLM_TIMEOUT_MS, request, signal);
+  const reply = await callOllama(config, "/api/chat", LLM_TIMEOUT_MS, request, stopping);
 
   return parseReply(schema, chatReplySchema.parse(reply).message.content);
 }
@@ -83,7 +82,7 @@ async function callOllama(
   path: string,
   timeoutMs: number,
   body?: object,
-  signal?: AbortSignal,
+  stopping?: AbortSignal,
 ): Promise<unknown> {
   const timeout = AbortSignal.timeout(timeoutMs);
   let response: Response;
@@ -91,7 +90,7 @@ async function callOllama(
     response = await fetch(new URL(path, config.ollamaUrl), {
       method: body ? "POST" : "GET",
       body: body && JSON.stringify(body),
-      signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
+      signal: stopping ? AbortSignal.any([timeout, stopping]) : timeout,
     });
   } catch (error) {
     // fetch only says "fetch failed"; the useful reason is in its cause.
@@ -107,5 +106,7 @@ async function callOllama(
 
 function errorReason(cause: unknown): string {
   if (!(cause instanceof Error)) return String(cause);
-  return (cause as NodeJS.ErrnoException).code?.toString() || cause.message;
+  // Network errors have a code such as ECONNREFUSED. A timeout only has a number, which says nothing.
+  const { code } = cause as NodeJS.ErrnoException;
+  return typeof code === "string" ? code : cause.message;
 }

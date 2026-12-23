@@ -72,7 +72,7 @@ async function releaseExpiredClaims(db: Db, now: Date): Promise<void> {
   );
 }
 
-/** Ends a claim as if it had not been made, so that stopping the worker never costs a try. */
+/** Ends a claim without counting the try, because the worker is stopping. */
 async function giveBack(
   db: Db,
   incident: WithId<Incident>,
