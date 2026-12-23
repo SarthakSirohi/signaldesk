@@ -42,7 +42,8 @@ function slackMessage(heading: string, { _id, text, finalConfidence }: Classifie
     heading,
     `Incident: ${_id}, final confidence: ${finalConfidence}`,
     "",
-    escapeForSlack(shorten(text)),
+    // Quotes everything after it, so that the text can't pose as one of the lines above.
+    `>>> ${escapeForSlack(shorten(text))}`,
   ];
   return { to: "slack", text: lines.join("\n") } as const;
 }
@@ -65,5 +66,8 @@ function codeBlock(text: string): string {
 }
 
 function shorten(text: string, maxLength = MAX_TEXT_LENGTH): string {
-  return text.length > maxLength ? `${text.slice(0, maxLength)}… (shortened)` : text;
+  if (text.length <= maxLength) return text;
+  // An emoji takes two characters. Half of one is not valid text, so it is left out.
+  const start = text.slice(0, maxLength).replace(/[\uD800-\uDBFF]$/, "");
+  return `${start}… (shortened)`;
 }

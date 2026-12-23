@@ -1,7 +1,7 @@
 import { assess } from "../confidence.js";
 import { percent, showSetup } from "./report.js";
 import { runMethods } from "./runMethods.js";
-import { chooseThreshold, listThresholds } from "./threshold.js";
+import { chooseThreshold, listThresholds, MIN_ACCEPTED, TARGET_ACCURACY } from "./threshold.js";
 
 // Chooses the threshold with the threshold items, using the same method as real incidents.
 // Run it again to continue an interrupted run. Run it with: npm run threshold
@@ -11,7 +11,7 @@ const { items, finished } = await runMethods("threshold", [
 
 const results = finished.flatMap((saved) => saved.results);
 const assessed = results.flatMap(({ id, classification, examples = [] }) => {
-  // A failed item has no confidence, so no threshold can accept it.
+  // A failed item has no final confidence, so no threshold can accept it.
   if (!classification) return [];
   const item = items.find((candidate) => candidate.id === id);
   // Any threshold gives the same final confidence.
@@ -29,10 +29,11 @@ console.table(
     Chosen: threshold === choice.threshold ? "<--" : "",
   })),
 );
+const target = `${percent(TARGET_ACCURACY)} correct with at least ${MIN_ACCEPTED} accepted`;
 console.log(
   choice.meetsTarget
-    ? "This is the lowest threshold that accepts at least 10 items with at least 85% correct."
-    : "NO THRESHOLD reached 85% correct with at least 10 items. This is the most accurate one.",
+    ? `This is the lowest threshold that reaches ${target}.`
+    : `NO THRESHOLD reached ${target}. This is the most accurate one.`,
 );
 console.log(`Use it with: THRESHOLD=${choice.threshold}`);
 showSetup(finished);

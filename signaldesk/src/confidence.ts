@@ -4,7 +4,7 @@ import { EXAMPLE_COUNT } from "./knowledgeBase.js";
 export interface Assessment {
   /** The share of the 5 examples with the same category. A missing example does not agree. */
   agreement: number;
-  /** The average of LLM confidence and agreement, rounded to the two decimals that are shown. */
+  /** The average of LLM confidence and agreement, without the tiny error of decimal sums. */
   finalConfidence: number;
   /** Whether the final confidence is below the threshold, so that a human must decide. */
   needsReview: boolean;
@@ -18,7 +18,7 @@ export function assess(
 ): Assessment {
   const agreeing = examples.filter((example) => example.category === category).length;
   const agreement = agreeing / EXAMPLE_COUNT;
-  const finalConfidence = Math.round(((llmConfidence + agreement) / 2) * 100) / 100;
+  const finalConfidence = Number(((llmConfidence + agreement) / 2).toFixed(6));
 
   return { agreement, finalConfidence, needsReview: finalConfidence < threshold };
 }

@@ -65,7 +65,7 @@ The LLM's own rating of how sure it is about a classification.
 _Avoid_: Confidence (on its own)
 
 **Agreement**:
-The share of the retrieved examples whose category matches the classification.
+The share of the 5 examples whose category matches the classification. A missing example does not match.
 _Avoid_: Similarity, vote
 
 **Final confidence**:

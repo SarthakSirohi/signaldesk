@@ -71,6 +71,13 @@ describe("loadConfig", () => {
       expect(() => loadConfig(env)).not.toThrow(/hidden/);
     });
 
+    it("rejects a webhook with a password in it, which an error could show", () => {
+      const SLACK_WEBHOOK_URL = "https://user:hidden@hooks.slack.test/services";
+      const env = { ...validEnv, ...secrets, SLACK_WEBHOOK_URL, MOCK_MODE: "false" };
+
+      expect(() => loadConfig(env)).toThrow(/SLACK_WEBHOOK_URL/);
+    });
+
     it("rejects any other value, so that a typing error can't send real messages", () => {
       expect(() => loadConfig({ ...validEnv, ...secrets, MOCK_MODE: "no" })).toThrow(/MOCK_MODE/);
     });

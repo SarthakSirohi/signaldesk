@@ -30,8 +30,13 @@ console.log(sender.isMock ? "Mock mode: messages are only recorded" : "Messages 
 
 const intake = await startIntake(config.kafkaBroker, mongo.db());
 let triage: Triage | undefined;
-// Sending has its own loop, so that a slow LLM call does not hold it up.
-const working = Promise.all([repeat(processIncident), repeat(sendMessages)]);
+// Separate loops, so that a slow LLM call holds up no message, and so that each loop has at most
+// one 10-second send to finish when the worker stops.
+const working = Promise.all([
+  repeat("process incidents", processIncident),
+  repeat("send actions", () => sendNext("Actions", sendNextActions)),
+  repeat("send review notices", () => sendNext("Review notice", sendNextReviewNotice)),
+]);
 console.log("SignalDesk worker is running");
 
 // Intake, processing and sending run in the background. This loop closes quiet incidents and logs health changes.
@@ -74,34 +79,30 @@ async function processIncident(): Promise<boolean> {
   return true;
 }
 
-/** Sends one incident's actions and one review notice. Returns whether there were any. */
-async function sendMessages(): Promise<boolean> {
-  const actions = await sendNextActions(mongo.db(), sender);
-  if (actions) {
-    const { incident, tries, outcome, error } = actions;
-    logTry(`Actions of incident ${incident._id}`, tries, outcome, error);
+/** Sends one incident's actions or one review notice, if any is due. */
+async function sendNext(kind: "Actions" | "Review notice", send: typeof sendNextActions) {
+  const result = await send(mongo.db(), sender);
+  if (result) {
+    const { incident, tries, outcome, error } = result;
+    logTry(`${kind} of incident ${incident._id}`, tries, outcome, error);
   }
-  const notice = await sendNextReviewNotice(mongo.db(), sender);
-  if (notice) {
-    const { incident, tries, outcome, error } = notice;
-    logTry(`Review notice of incident ${incident._id}`, tries, outcome, error);
-  }
-  return actions !== null || notice !== null;
+  // Always pauses, because Slack accepts only about one message a second.
+  return false;
 }
 
 function logTry(what: string, tries: number, outcome: string, error?: string): void {
   console.log(`${what}, try ${tries}: ${outcome}${error ? ` (${error})` : ""}`);
 }
 
-/** Repeats a piece of work until the worker stops, with a short pause when there is none. */
-async function repeat(work: () => Promise<boolean>): Promise<void> {
+/** Repeats a piece of work until the worker stops. Pauses for a second when it returns false. */
+async function repeat(description: string, work: () => Promise<boolean>): Promise<void> {
   while (!stopping.signal.aborted) {
     try {
       if (await work()) continue;
     } catch (error) {
       // Usually the database is down, or the embedding model can't be downloaded. Whatever was
       // claimed can be claimed again when its lock expires.
-      console.error("The worker had a problem, will try again:", error);
+      console.error(`Could not ${description}, will try again:`, error);
     }
     await sleep(CLAIM_INTERVAL_MS, undefined, { signal: stopping.signal }).catch(() => {});
   }

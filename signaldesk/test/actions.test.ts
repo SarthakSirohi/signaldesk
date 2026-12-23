@@ -161,6 +161,20 @@ describe("an incident with actions", () => {
     expect(await onlyIncident()).toMatchObject({ status: "FAILED", lastError: LOCK_EXPIRED });
   });
 
+  it("becomes DONE after a crash on the last try, if everything had been sent", async () => {
+    await processOne(p0Bug);
+    await incidents(db).updateOne(
+      {},
+      { $set: { actionTries: 4, "actions.0.sentAt": start, "actions.1.sentAt": start } },
+    );
+    const sender = fakeSender();
+
+    await sendNextActions(db, sender, at(LOCK_SECONDS));
+
+    expect(sender.sent).toEqual([]);
+    expect(await onlyIncident()).toMatchObject({ status: "DONE" });
+  });
+
   it("goes straight to DONE when no rule matches", async () => {
     await processOne({ category: "other", priority: "P3" });
 

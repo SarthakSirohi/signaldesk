@@ -1,5 +1,5 @@
-const TARGET_ACCURACY = 0.85;
-const MIN_ACCEPTED = 10;
+export const TARGET_ACCURACY = 0.85;
+export const MIN_ACCEPTED = 10;
 
 export interface AssessedItem {
   finalConfidence: number;
@@ -7,7 +7,7 @@ export interface AssessedItem {
   isCorrect: boolean;
 }
 
-export interface ThresholdChoice {
+export interface ThresholdOption {
   threshold: number;
   /** How many items are at or above the threshold, and so need no review. */
   accepted: number;
@@ -18,7 +18,7 @@ export interface ThresholdChoice {
 }
 
 /** What each possible threshold would accept, lowest first. Only the values that occur can matter. */
-export function listThresholds(items: AssessedItem[]): ThresholdChoice[] {
+export function listThresholds(items: AssessedItem[]): ThresholdOption[] {
   const values = [...new Set(items.map(({ finalConfidence }) => finalConfidence))];
 
   return values
@@ -39,9 +39,9 @@ export function listThresholds(items: AssessedItem[]): ThresholdChoice[] {
  * Chooses the lowest threshold that accepts at least 10 items, of which at least 85% are correct.
  * When there is none, chooses the most accurate one that accepts at least 10.
  */
-export function chooseThreshold(items: AssessedItem[]): ThresholdChoice {
+export function chooseThreshold(items: AssessedItem[]): ThresholdOption {
   const candidates = listThresholds(items).filter(({ accepted }) => accepted >= MIN_ACCEPTED);
-  const accuracyOf = ({ correct, accepted }: ThresholdChoice) => correct / accepted;
+  const accuracyOf = ({ correct, accepted }: ThresholdOption) => correct / accepted;
 
   const choice =
     candidates.find(({ meetsTarget }) => meetsTarget) ??

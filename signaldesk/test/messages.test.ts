@@ -71,6 +71,19 @@ describe("actionMessage", () => {
     expect(slack.to === "slack" && slack.text.length).toBeLessThan(10_000);
   });
 
+  it("does not cut an emoji in half, because half of one is not valid text", () => {
+    const issue = actionMessage("github_issue", { ...incident, text: `${"x".repeat(99)}😀 more` });
+
+    // An emoji's first half without its second half.
+    expect(issue.to === "github" && issue.title).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
+  });
+
+  it("shows an incident's text as a quote in Slack, apart from SignalDesk's own lines", () => {
+    expect(actionMessage("slack", incident)).toMatchObject({
+      text: expect.stringContaining("\n>>> Card charged twice\n\nPlease refund me."),
+    });
+  });
+
   it("gives a title to a text that starts with blank lines", () => {
     expect(actionMessage("github_issue", { ...incident, text: "\n \n  Disk full  \nmore" })).toMatchObject({
       title: "[P1 billing] Disk full",

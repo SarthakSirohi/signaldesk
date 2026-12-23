@@ -45,11 +45,22 @@ describe("assess", () => {
     });
   });
 
-  it("rounds to two decimals, so that the shown value is the one compared", () => {
-    const similar = examples("billing", "billing", "billing", "billing", "billing");
+  it("does not round up to the threshold", () => {
+    const similar = examples("billing", "bug", "bug", "bug", "bug");
 
-    expect(assess(billing(0.9999999999999999), similar, 1)).toMatchObject({
-      finalConfidence: 1,
+    expect(assess(billing(0.97), similar, 0.59)).toEqual({
+      agreement: 0.2,
+      finalConfidence: 0.585,
+      needsReview: true,
+    });
+  });
+
+  it("is not affected by the inexact sums of decimal numbers", () => {
+    const similar = examples("billing", "bug", "bug", "bug", "bug");
+
+    // In JavaScript, 0.1 + 0.2 is 0.30000000000000004.
+    expect(assess(billing(0.1), similar, 0.15)).toMatchObject({
+      finalConfidence: 0.15,
       needsReview: false,
     });
   });
