@@ -228,7 +228,7 @@ services:
     stop_grace_period: 15s
     environment:
       <<: *signaldesk-environment
-      THRESHOLD: ${THRESHOLD:-0.7}
+      THRESHOLD: ${THRESHOLD:-0.59}
     volumes:
       - signaldesk_models:/models
     extra_hosts:
