@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Config } from "./config.js";
+import { request } from "./http.js";
 
 export type OllamaConfig = Pick<Config, "ollamaUrl" | "ollamaModel">;
 
@@ -54,10 +55,10 @@ export function createChatRequest(
 /** Sends a chat request and returns the text of the reply. */
 export async function askLlm(
   config: OllamaConfig,
-  request: ReturnType<typeof createChatRequest>,
+  chatRequest: ReturnType<typeof createChatRequest>,
   stopping?: AbortSignal,
 ): Promise<string> {
-  const reply = await callOllama(config, "/api/chat", LLM_TIMEOUT_MS, request, stopping);
+  const reply = await callOllama(config, "/api/chat", LLM_TIMEOUT_MS, chatRequest, stopping);
   return chatReplySchema.parse(reply).message.content;
 }
 
@@ -99,28 +100,11 @@ async function callOllama(
   stopping?: AbortSignal,
 ): Promise<unknown> {
   const timeout = AbortSignal.timeout(timeoutMs);
-  let response: Response;
-  try {
-    response = await fetch(new URL(path, config.ollamaUrl), {
-      method: body ? "POST" : "GET",
-      body: body && JSON.stringify(body),
-      signal: stopping ? AbortSignal.any([timeout, stopping]) : timeout,
-    });
-  } catch (error) {
-    // fetch only says "fetch failed"; the useful reason is in its cause.
-    const cause = error instanceof Error && error.cause ? error.cause : error;
-    throw new Error(`Cannot reach Ollama at ${config.ollamaUrl} (${errorReason(cause)})`);
-  }
-
-  if (!response.ok) {
-    throw new Error(`Ollama answered ${response.status}: ${await response.text()}`);
-  }
+  const url = new URL(path, config.ollamaUrl);
+  const response = await request(`Ollama at ${config.ollamaUrl}`, url, {
+    method: body ? "POST" : "GET",
+    body: body && JSON.stringify(body),
+    signal: stopping ? AbortSignal.any([timeout, stopping]) : timeout,
+  });
   return response.json();
-}
-
-function errorReason(cause: unknown): string {
-  if (!(cause instanceof Error)) return String(cause);
-  // Network errors have a code such as ECONNREFUSED. A timeout only has a number, which says nothing.
-  const { code } = cause as NodeJS.ErrnoException;
-  return typeof code === "string" ? code : cause.message;
 }

@@ -16,9 +16,10 @@ const LOCK_EXPIRED = "No result was saved before the lock expired";
 
 const diskFull = { machine: "web-1", text: "Disk full" };
 const chargedTwice = { id: "ticket-1", subject: "Charged twice", body: "Please refund me." };
-const outage = {
-  category: "outage",
-  priority: "P1",
+// Matches no rule, so it goes straight to DONE. Actions have their own tests.
+const minorBug = {
+  category: "bug",
+  priority: "P3",
   llmConfidence: 0.9,
   reason: "The disk is full.",
 } as const;
@@ -29,7 +30,7 @@ const similar = {
   priority: "P1",
 } as const;
 const confident = {
-  classification: outage,
+  classification: minorBug,
   examples: [similar],
   agreement: 0.8,
   finalConfidence: 0.85,
@@ -100,7 +101,7 @@ describe("processNextIncident", () => {
     await groupErrorLog(db, diskFull, start);
     const triageByText: Triage = async (text) => ({
       ...confident,
-      classification: { ...outage, reason: `Read: ${text}` },
+      classification: { ...minorBug, reason: `Read: ${text}` },
       examples: [similar],
     });
 
@@ -109,7 +110,7 @@ describe("processNextIncident", () => {
     expect(await onlyIncident()).toMatchObject({
       status: "DONE",
       tries: 1,
-      classification: { ...outage, reason: "Read: Disk full" },
+      classification: { ...minorBug, reason: "Read: Disk full" },
       examples: [similar],
       agreement: 0.8,
       finalConfidence: 0.85,
@@ -134,7 +135,7 @@ describe("processNextIncident", () => {
     expect(await processNextIncident(db, succeeds, at(100_000))).toBeNull();
     expect(await onlyIncident()).toMatchObject({
       status: "NEEDS_REVIEW",
-      classification: outage,
+      classification: minorBug,
       agreement: 0.2,
       finalConfidence: 0.55,
       count: 2,
@@ -224,7 +225,7 @@ describe("processNextIncident", () => {
   ])("when a worker that lost its lock has a late %s", (_kind, lateAnswer) => {
     it("keeps the newer result", async () => {
       await groupErrorLog(db, diskFull, start);
-      const newer = { ...outage, reason: "The newer result" };
+      const newer = { ...minorBug, reason: "The newer result" };
       const overtaken: Triage = async (text) => {
         await processNextIncident(db, async () => ({ ...confident, classification: newer, examples: [] }), at(LOCK_SECONDS));
         return lateAnswer(text);

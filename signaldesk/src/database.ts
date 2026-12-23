@@ -1,6 +1,7 @@
 import { type Collection, type Db, MongoServerError } from "mongodb";
 import type { Classification } from "./classifier.js";
 import type { Example } from "./knowledgeBase.js";
+import type { ActionType } from "./rules.js";
 import type { Ticket } from "./tickets.js";
 
 export const INCIDENT_STATUSES = [
@@ -11,6 +12,24 @@ export const INCIDENT_STATUSES = [
   "DONE",
   "FAILED",
 ] as const;
+
+export interface Action {
+  type: ActionType;
+  sentAt?: Date;
+  /** Set when mock mode only recorded it. */
+  isMock?: true;
+}
+
+/** The Slack message that tells reviewers about an uncertain incident. Not an action. */
+export interface ReviewNotice {
+  tries: number;
+  /** When a worker may send it. Absent once it is sent or no tries are left. */
+  claimableAt?: Date;
+  sentAt?: Date;
+  /** Set when mock mode only recorded it. */
+  isMock?: true;
+  lastError?: string;
+}
 
 export interface Incident {
   fingerprint: string;
@@ -30,7 +49,7 @@ export interface Incident {
   tries: number;
   /**
    * When a worker may claim it: at once, after a retry delay, or when the current lock expires.
-   * Absent once processing has finished.
+   * While ACTION_PENDING, the same for sending its actions. Absent when nothing is left to do.
    */
   claimableAt?: Date;
   classification?: Classification;
@@ -40,6 +59,12 @@ export interface Incident {
   agreement?: number;
   /** The average of LLM confidence and agreement. Below the threshold, a human must review it. */
   finalConfidence?: number;
+  /** Saved with the result, unless it needs review. Empty when no rule matches. */
+  actions?: Action[];
+  /** Like tries, but for sending the actions. */
+  actionTries?: number;
+  /** Only on an incident that needed review. */
+  reviewNotice?: ReviewNotice;
   /** Why the latest failed try failed. Kept after a later success. */
   lastError?: string;
 }
@@ -67,4 +92,8 @@ export async function createIndexes(db: Db): Promise<void> {
   );
   // The worker looks for an incident to claim every second.
   await incidents(db).createIndex({ status: 1, claimableAt: 1 }, { name: "claimable" });
+  await incidents(db).createIndex(
+    { "reviewNotice.claimableAt": 1 },
+    { name: "unsent_review_notice", sparse: true },
+  );
 }

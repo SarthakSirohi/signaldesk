@@ -1,0 +1,79 @@
+import { ObjectId } from "mongodb";
+import { describe, expect, it } from "vitest";
+import { actionMessage, reviewNoticeMessage } from "../src/messages.js";
+
+const incident = {
+  _id: new ObjectId("6949f0000000000000000001"),
+  text: "Card charged twice\n\nPlease refund me.",
+  classification: {
+    category: "billing",
+    priority: "P1",
+    llmConfidence: 0.9,
+    reason: "A duplicate payment.",
+  },
+  finalConfidence: 0.85,
+} as const;
+
+describe("reviewNoticeMessage", () => {
+  it("gives the reviewer the ID, the text and the suggestion", () => {
+    const message = reviewNoticeMessage({ ...incident, finalConfidence: 0.55 });
+
+    expect(message.to).toBe("slack");
+    expect(message.text).toContain("needs review");
+    expect(message.text).toContain("6949f0000000000000000001");
+    expect(message.text).toContain("Card charged twice\n\nPlease refund me.");
+    expect(message.text).toContain("billing");
+    expect(message.text).toContain("P1");
+    expect(message.text).toContain("0.55");
+  });
+});
+
+describe("actionMessage", () => {
+  it("writes a Slack message", () => {
+    const message = actionMessage("slack", incident);
+
+    expect(message).toMatchObject({ to: "slack" });
+    expect(JSON.stringify(message)).toMatch(/P1 billing.*6949f0000000000000000001.*charged twice/);
+  });
+
+  it("writes a GitHub Issue whose title is the first line", () => {
+    const message = actionMessage("github_issue", incident);
+
+    expect(message).toMatchObject({ to: "github", title: "[P1 billing] Card charged twice" });
+    expect(JSON.stringify(message)).toMatch(/6949f0000000000000000001.*Please refund me/);
+  });
+
+  it("does not let an incident's text notify everyone or pose as a link in Slack", () => {
+    const text = "<!channel> see <https://evil.example|our site> & more";
+
+    expect(actionMessage("slack", { ...incident, text })).toMatchObject({
+      text: expect.stringContaining(
+        "&lt;!channel&gt; see &lt;https://evil.example|our site&gt; &amp; more",
+      ),
+    });
+  });
+
+  it("does not let an incident's text leave its code block in a GitHub Issue", () => {
+    const text = "Logs:\n````\n@everyone closes #1";
+
+    expect(actionMessage("github_issue", { ...incident, text })).toMatchObject({
+      body: expect.stringContaining(`\`\`\`\`\`text\n${text}\n\`\`\`\`\``),
+    });
+  });
+
+  it("shortens a long text and title, because both services have limits", () => {
+    const long = { ...incident, text: "x".repeat(100_000) };
+    const issue = actionMessage("github_issue", long);
+    const slack = actionMessage("slack", long);
+
+    expect(issue.to === "github" && issue.title.length).toBeLessThanOrEqual(256);
+    expect(issue.to === "github" && issue.body.length).toBeLessThan(10_000);
+    expect(slack.to === "slack" && slack.text.length).toBeLessThan(10_000);
+  });
+
+  it("gives a title to a text that starts with blank lines", () => {
+    expect(actionMessage("github_issue", { ...incident, text: "\n \n  Disk full  \nmore" })).toMatchObject({
+      title: "[P1 billing] Disk full",
+    });
+  });
+});

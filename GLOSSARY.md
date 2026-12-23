@@ -88,8 +88,12 @@ _Avoid_: Policy, workflow
 One Slack message or GitHub Issue that an incident calls for.
 _Avoid_: Notification, task
 
+**Review notice**:
+The one Slack message that tells reviewers about an incident that became NEEDS_REVIEW. Not an action.
+_Avoid_: Alert, notification
+
 **Mock mode**:
-Running with actions recorded as sent but not delivered to Slack or GitHub.
+Running with actions and review notices recorded as sent but not delivered to Slack or GitHub.
 _Avoid_: Dry run, test mode
 
 ### Knowledge base and evaluation

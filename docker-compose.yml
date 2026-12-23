@@ -229,6 +229,10 @@ services:
     environment:
       <<: *signaldesk-environment
       THRESHOLD: ${THRESHOLD:-0.59}
+      MOCK_MODE: ${MOCK_MODE:-true}
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      GITHUB_TOKEN: ${SIGNALDESK_GITHUB_TOKEN:-}
+      GITHUB_REPO: ${SIGNALDESK_GITHUB_REPO:-}
     volumes:
       - signaldesk_models:/models
     extra_hosts:

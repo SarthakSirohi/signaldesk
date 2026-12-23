@@ -1,11 +1,8 @@
 import type { Db, UpdateFilter, WithId } from "mongodb";
 import { type Incident, incidents } from "./database.js";
+import { errorMessage, LOCK_EXPIRED, LOCK_MS, MAX_TRIES, nextTryAt } from "./retries.js";
+import { actionsFor } from "./rules.js";
 import type { Triage, TriageResult } from "./triage.js";
-
-// Must stay longer than the 2-minute LLM timeout (ADR 0001).
-const LOCK_MS = 5 * 60 * 1000;
-const RETRY_DELAYS_MS = [30 * 1000, 2 * 60 * 1000, 10 * 60 * 1000];
-const MAX_TRIES = RETRY_DELAYS_MS.length + 1;
 
 export interface ProcessedIncident {
   incident: WithId<Incident>;
@@ -13,7 +10,14 @@ export interface ProcessedIncident {
    * "lock lost" means that another worker took over, so this result was not saved.
    * "given back" means that this worker is stopping, so the try does not count.
    */
-  outcome: "done" | "needs review" | "will retry" | "failed" | "lock lost" | "given back";
+  outcome:
+    | "done"
+    | "actions pending"
+    | "needs review"
+    | "will retry"
+    | "failed"
+    | "lock lost"
+    | "given back";
   error?: string;
 }
 
@@ -35,13 +39,37 @@ export async function processNextIncident(
     return recordFailure(db, incident, error, getNow());
   }
 
-  const { needsReview, ...fields } = result;
-  const saved = await finishClaim(db, incident, {
-    $set: { status: needsReview ? "NEEDS_REVIEW" : "DONE", ...fields },
-    $unset: { claimableAt: "" },
-  });
-  if (!saved) return { incident, outcome: "lock lost" };
-  return { incident, outcome: needsReview ? "needs review" : "done" };
+  return saveResult(db, incident, result, getNow());
+}
+
+/** Saves the result, together with everything that must still be sent because of it. */
+async function saveResult(
+  db: Db,
+  incident: WithId<Incident>,
+  { needsReview, ...fields }: TriageResult,
+  now: Date,
+): Promise<ProcessedIncident> {
+  const save = async (update: UpdateFilter<Incident>, outcome: ProcessedIncident["outcome"]) => {
+    const saved = await finishClaim(db, incident, update);
+    return { incident, outcome: saved ? outcome : "lock lost" } as const;
+  };
+
+  if (needsReview) {
+    const reviewNotice = { tries: 0, claimableAt: now };
+    return save(
+      { $set: { ...fields, status: "NEEDS_REVIEW", reviewNotice }, $unset: { claimableAt: "" } },
+      "needs review",
+    );
+  }
+
+  const actions = actionsFor(fields.classification).map((type) => ({ type }));
+  if (actions.length === 0) {
+    return save({ $set: { ...fields, status: "DONE", actions }, $unset: { claimableAt: "" } }, "done");
+  }
+  return save(
+    { $set: { ...fields, status: "ACTION_PENDING", actions, actionTries: 0, claimableAt: now } },
+    "actions pending",
+  );
 }
 
 /** Claims the incident that has waited longest, or returns null when none can be claimed. */
@@ -62,7 +90,7 @@ export async function claimIncident(db: Db, now: Date): Promise<WithId<Incident>
 /** Ends claims whose lock has expired, usually because the worker crashed. */
 async function releaseExpiredClaims(db: Db, now: Date): Promise<void> {
   const expired = { status: "PROCESSING", claimableAt: { $lte: now } } as const;
-  const lastError = "No result was saved before the lock expired";
+  const lastError = LOCK_EXPIRED;
 
   await incidents(db).updateMany(
     { ...expired, tries: { $gte: MAX_TRIES } },
@@ -93,12 +121,12 @@ async function recordFailure(
   cause: unknown,
   now: Date,
 ): Promise<ProcessedIncident> {
-  const error = cause instanceof Error ? cause.message : String(cause);
-  const retryDelay = RETRY_DELAYS_MS[incident.tries - 1];
+  const error = errorMessage(cause);
+  const claimableAt = nextTryAt(incident.tries, now);
 
   let saved: boolean;
   let outcome: ProcessedIncident["outcome"];
-  if (retryDelay === undefined) {
+  if (!claimableAt) {
     outcome = "failed";
     saved = await finishClaim(db, incident, {
       $set: { status: "FAILED", lastError: error },
@@ -106,7 +134,6 @@ async function recordFailure(
     });
   } else {
     outcome = "will retry";
-    const claimableAt = new Date(now.getTime() + retryDelay);
     saved = await finishClaim(db, incident, {
       $set: { status: "NEW", lastError: error, claimableAt },
     });
