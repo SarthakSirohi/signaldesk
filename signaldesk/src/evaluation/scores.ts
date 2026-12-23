@@ -1,4 +1,5 @@
 import { CATEGORIES } from "../classifier.js";
+import { EXAMPLE_COUNT } from "../knowledgeBase.js";
 import type { EvaluationItem } from "./evaluationItems.js";
 import type { ItemResult } from "./results.js";
 
@@ -14,7 +15,7 @@ export interface Scores {
   /**
    * For each item, the number of its 5 examples that have the item's category, divided by 5. Then
    * the average over all items. Every category has more than 5 entries, so 5 out of 5 is always
-   * possible. Undefined for a method without examples.
+   * possible. This is the same as precision@5. Undefined for a method without examples.
    */
   recallAt5: number | undefined;
 }
@@ -47,7 +48,7 @@ export function calculateScores(items: EvaluationItem[], results: ItemResult[]):
     averageLatencyMs: average(succeeded.map(({ latencyMs }) => latencyMs)),
     recallAt5: average(
       scored.flatMap(({ category, examples }) =>
-        examples ? [examples.filter((example) => example.category === category).length / 5] : [],
+        examples ? [examples.filter((example) => example.category === category).length / EXAMPLE_COUNT] : [],
       ),
     ),
   };

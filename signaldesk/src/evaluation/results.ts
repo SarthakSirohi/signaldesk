@@ -7,7 +7,7 @@ import type { Example } from "../knowledgeBase.js";
 export interface RunDetails {
   method: string;
   model: string;
-  /** Changes with the model's version and everything sent to it, apart from the item's text. */
+  /** Changes with the model's version, the prompt and, for a RAG method, the search settings. */
   requestHash: string;
   /** Changes with the evaluated items and their labels. */
   itemsHash: string;

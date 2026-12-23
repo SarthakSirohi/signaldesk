@@ -4,7 +4,7 @@ If evaluation items or close copies are searchable, retrieval becomes a lookup a
 
 ## Consequences
 
-- Evaluation searches only seed entries, so reviews cannot change the results between runs.
+- Evaluation searches only seed entries, so a review is never used as an example there. Reviews can still shift keyword rankings a little, because BM25 weighs words by how common they are in the whole index. Compare methods before reviews are added, or on a knowledge base without them.
 - The threshold is chosen on 35 items, and the other 70 are used only for the final comparison.
 
 ## The near-copy rule

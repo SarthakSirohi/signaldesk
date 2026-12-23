@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
+  countSearchable,
   createSearchIndexes,
   EMBEDDING_DIMENSIONS,
   type Embed,
@@ -15,7 +16,7 @@ import { useTestDatabase } from "./testDatabase.js";
 const db = useTestDatabase(`knowledge_${Date.now()}`);
 
 // Stands in for the embedding model: texts about the same topic get the same direction.
-const topics = [/charge|payment/i, /login|password/i, /crash/i];
+const topics = [/charge|payment/i, /login|password/i, /crash/i, /refund/i];
 const embed: Embed = async (text) =>
   Array.from({ length: EMBEDDING_DIMENSIONS }, (_, index) => (topics[index]?.test(text) ? 1 : 0.01));
 
@@ -82,30 +83,40 @@ describe("with entries", () => {
     },
   );
 
-  describe("when a review entry is the best match", () => {
+  it("counts the entries that both searches can already find", async () => {
+    expect(await countSearchable(db, "seed")).toBe(3);
+    expect(await countSearchable(db, "review")).toBe(0);
+  });
+
+  describe("when review entries are the best matches", () => {
     const text = "Refund for the duplicate payment on my card";
+    // More than one search returns, so they would push out every seed entry.
+    const REVIEWS = 25;
 
     beforeAll(async () => {
-      const review: KnowledgeEntry = { ...(await entry("review", text)), origin: "review" };
-      await knowledgeBase(db).insertOne(review);
+      const review = await entry("review", text);
+      await knowledgeBase(db).insertMany(
+        Array.from({ length: REVIEWS }, (_, index) => ({
+          ...review,
+          _id: `review-${index}`,
+          origin: "review" as const,
+        })),
+      );
       await vi.waitFor(
-        async () => {
-          expect(idsOf(await searchByMeaning(db, await embed(text)))).toContain("review");
-          expect(idsOf(await searchByKeywords(db, text))).toContain("review");
-        },
+        async () => expect(await countSearchable(db, "review")).toBe(REVIEWS),
         { timeout: 50_000, interval: 250 },
       );
     }, 60_000);
 
     it.each(["vector", "keyword", "hybrid"] as const)(
-      "%s search finds it for an incident, but never when only seed entries are allowed",
-      async (method) => {
-        const all = await findExamples(db, embed, text, { method });
-        const seedOnly = await findExamples(db, embed, text, { method, origin: "seed" });
+      "%s search finds them for an incident, but never when only seed entries are allowed",
+      async (search) => {
+        const all = await findExamples(db, embed, text, { search });
+        const seedOnly = await findExamples(db, embed, text, { search, origin: "seed" });
 
-        expect(all.map(({ id }) => id)).toContain("review");
-        expect(seedOnly.map(({ id }) => id)).toContain("payment");
-        expect(seedOnly.map(({ id }) => id)).not.toContain("review");
+        expect(all.every(({ id }) => id.startsWith("review"))).toBe(true);
+        expect(seedOnly[0]?.id).toBe("payment");
+        expect(seedOnly.some(({ id }) => id.startsWith("review"))).toBe(false);
       },
     );
   });

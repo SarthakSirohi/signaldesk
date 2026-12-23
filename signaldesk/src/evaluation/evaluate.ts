@@ -6,13 +6,17 @@ import { parseArgs } from "node:util";
 import { MongoClient } from "mongodb";
 import { z } from "zod";
 import { classificationRequest, createClassifier } from "../classifier.js";
-import { loadEmbedder } from "../embedder.js";
+import { EMBEDDING_MODEL, loadEmbedder } from "../embedder.js";
 import {
+  countSearchable,
+  createSearchIndexes,
   type Example,
+  EXAMPLE_COUNT,
   findExamples,
+  type KnowledgeEntry,
   knowledgeBase,
   SEARCH_SETTINGS,
-  type SearchMethod,
+  type SearchType,
 } from "../knowledgeBase.js";
 import { checkOllama, InvalidReplyError } from "../ollama.js";
 import { readTickets } from "./dataset.js";
@@ -28,7 +32,7 @@ import { findNearCopies } from "./seedEntries.js";
 const { values } = parseArgs({ options: { limit: { type: "string" } } });
 const limit = z.coerce.number().int().min(1).optional().parse(values.limit);
 
-const METHODS: { name: string; file: string; search?: SearchMethod }[] = [
+const METHODS: { name: string; file: string; search?: SearchType }[] = [
   { name: "LLM only", file: "llm-only.jsonl" },
   { name: "vector RAG", file: "vector-rag.jsonl", search: "vector" },
   { name: "keyword RAG", file: "keyword-rag.jsonl", search: "keyword" },
@@ -55,7 +59,12 @@ const hardware = {
 
 const mongo = new MongoClient(MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
 try {
-  const knowledge = await checkSeedEntries();
+  const { entries, ...knowledge } = await readSeedEntries();
+  await checkForCopies(entries);
+  await createSearchIndexes(mongo.db());
+  if ((await countSearchable(mongo.db(), "seed")) < entries.length) {
+    throw new Error("Some seed entries can't be searched yet; try again in a minute");
+  }
 
   const finished: SavedResults[] = [];
   for (const { name, file, search } of METHODS) {
@@ -70,10 +79,17 @@ try {
     const saved = await openResults(join(RESULTS_FOLDER, file), run);
     const steps: MethodSteps = { classify };
     if (search) {
-      const options = { method: search, origin: "seed" } as const;
-      steps.findExamples = (text) => findExamples(mongo.db(), embed, text, options);
+      steps.findExamples = async (text) => {
+        const examples = await findExamples(mongo.db(), embed, text, { search, origin: "seed" });
+        // Fewer would be scored as if the method were bad, when the search is broken.
+        if (examples.length < EXAMPLE_COUNT) throw new Error("The search found too few examples");
+        return examples;
+      };
     }
     await runMethod(saved, steps);
+    if (search && (await readSeedEntries()).hash !== knowledge.hash) {
+      throw new Error(`The seed entries changed during this run; delete ${file} and start again`);
+    }
     finished.push(saved);
   }
   showComparison(finished, knowledge.seedEntries);
@@ -81,8 +97,8 @@ try {
   await mongo.close();
 }
 
-/** Stops the evaluation when the knowledge base is empty or holds copies of evaluation items. */
-async function checkSeedEntries() {
+/** Reads the seed entries, with a hash of their contents. */
+async function readSeedEntries() {
   const entries = await knowledgeBase(mongo.db())
     .find({ origin: "seed" })
     .sort({ _id: 1 })
@@ -90,7 +106,11 @@ async function checkSeedEntries() {
   if (entries.length === 0) {
     throw new Error("The knowledge base has no seed entries; run: npm run knowledge:load");
   }
+  return { entries, seedEntries: entries.length, hash: hash(entries) };
+}
 
+/** Stops the evaluation when the seed entries hold copies of evaluation items. */
+async function checkForCopies(entries: KnowledgeEntry[]): Promise<void> {
   const { exact, near } = await findNearCopies(entries, evaluationItems, embed);
   console.log(
     `Compared ${entries.length} seed entries with ${evaluationItems.length} evaluation items: ` +
@@ -99,7 +119,6 @@ async function checkSeedEntries() {
   if (exact.length + near.length > 0) {
     throw new Error("Evaluation items have leaked into the knowledge base; run: npm run knowledge:load");
   }
-  return { seedEntries: entries.length, hash: hash(entries) };
 }
 
 async function runMethod(saved: SavedResults, steps: MethodSteps): Promise<void> {
@@ -107,7 +126,7 @@ async function runMethod(saved: SavedResults, steps: MethodSteps): Promise<void>
   console.log(`${saved.run.method}: ${items.length - remaining} of ${items.length} already done`);
   if (remaining === 0) return;
 
-  // The first call also loads the model, so it is not counted in the latency.
+  // The first call can be slow, such as when the model has to be loaded, so it is not counted.
   try {
     await steps.classify(WARM_UP_TEXT, await steps.findExamples?.(WARM_UP_TEXT));
   } catch (error) {
@@ -117,15 +136,15 @@ async function runMethod(saved: SavedResults, steps: MethodSteps): Promise<void>
   await evaluateItems(items, saved, steps);
 }
 
-/** Changes when the model, the prompt or, for a RAG method, the search changes. */
-function hashRequest(search?: SearchMethod): string {
+/** Changes with the model, the prompt and, for a RAG method, the search settings. */
+function hashRequest(search?: SearchType): string {
   // Long enough to be shortened, so that a new length limit changes the hash too.
   const text = "x".repeat(100_000);
   if (!search) return hash([modelDigest, classificationRequest(config, text)]);
 
   const example: Example = { id: "any", text, category: "other", priority: "P3" };
   const request = classificationRequest(config, text, [example]);
-  return hash([modelDigest, request, search, SEARCH_SETTINGS]);
+  return hash([modelDigest, request, search, SEARCH_SETTINGS, EMBEDDING_MODEL]);
 }
 
 function showComparison(finished: SavedResults[], seedEntries: number): void {
@@ -163,9 +182,10 @@ function showComparison(finished: SavedResults[], seedEntries: number): void {
   console.log(`Hardware: ${hardware.cpu}, ${hardware.ramGib} GiB RAM, ${hardware.gpu}`);
   console.log(`
 - Scores show agreement with the dataset's own labels, some of which are wrong (ADR 0008).
-- ${testItems.length} items can't separate methods with similar scores: one item is ${percent(1 / testItems.length)}.
+- ${items.length} items can't separate methods with similar scores: one item is ${percent(1 / items.length)}.
 - Failed items count as wrong, and are left out of the average latency.
 - Recall@5 is the number of an item's 5 examples that have its category, divided by 5, averaged over the items.
+  With 5 examples and more than 5 entries per category, this is the same as precision@5.
 - Results are saved in ${RESULTS_FOLDER}`);
 }
 

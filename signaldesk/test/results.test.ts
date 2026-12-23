@@ -12,12 +12,12 @@ let folder: string;
 let file: string;
 beforeEach(async () => {
   folder = await mkdtemp(join(tmpdir(), "signaldesk-"));
-  file = join(folder, "results", "llm-only.jsonl");
+  file = join(folder, "results", "hybrid-rag.jsonl");
 });
 afterEach(() => rm(folder, { recursive: true }));
 
 const run: RunDetails = {
-  method: "LLM only",
+  method: "hybrid RAG",
   model: "qwen3:4b-instruct",
   requestHash: "abc",
   itemsHash: "def",

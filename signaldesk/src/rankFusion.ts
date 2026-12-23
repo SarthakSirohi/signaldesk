@@ -1,5 +1,5 @@
 // The usual constant for Reciprocal Rank Fusion. It keeps one first place from deciding everything.
-const K = 60;
+export const K = 60;
 
 /**
  * Merges rankings of the same kind of result with Reciprocal Rank Fusion. Each ranking gives a

@@ -1,10 +1,10 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Collection, Db, Document } from "mongodb";
 import type { Category, Priority } from "./classifier.js";
-import { fuseRankings } from "./rankFusion.js";
+import { fuseRankings, K } from "./rankFusion.js";
 
 export const EMBEDDING_DIMENSIONS = 384;
-const EXAMPLE_COUNT = 5;
+export const EXAMPLE_COUNT = 5;
 // More than we need from each search, so that fusion can find what both of them agree on.
 const RESULTS_PER_SEARCH = 20;
 // Lucene refuses searches for more than 1024 different words.
@@ -44,16 +44,17 @@ const KEYWORD_INDEX = {
 };
 const SEARCH_INDEXES = [VECTOR_INDEX, KEYWORD_INDEX];
 
-/** Everything here that decides which examples are found, so that a change can be noticed. */
+/** The settings that decide which examples are found. The evaluation notices when they change. */
 export const SEARCH_SETTINGS = {
   EXAMPLE_COUNT,
+  RANK_FUSION_K: K,
   RESULTS_PER_SEARCH,
   MAX_SEARCH_LENGTH,
   SEARCH_INDEXES,
 };
 
 /** Hybrid merges the results of the other two. */
-export type SearchMethod = "vector" | "keyword" | "hybrid";
+export type SearchType = "vector" | "keyword" | "hybrid";
 type Origin = KnowledgeEntry["origin"];
 
 export interface KnowledgeEntry {
@@ -84,7 +85,7 @@ export function knowledgeBase(db: Db): Collection<KnowledgeEntry> {
   return db.collection<KnowledgeEntry>("knowledge_base");
 }
 
-/** Creates missing search indexes, removes outdated ones, and waits until all can be used. */
+/** Creates the search indexes that are missing, and waits until all of them can be used. */
 export async function createSearchIndexes(db: Db): Promise<void> {
   const { collectionName } = knowledgeBase(db);
   const exists = await db.listCollections({ name: collectionName }).hasNext();
@@ -101,11 +102,6 @@ export async function createSearchIndexes(db: Db): Promise<void> {
     if (Date.now() > deadline) throw new Error("The search indexes did not become ready in time");
     await sleep(500);
   }
-
-  for (const { name } of existing) {
-    if (SEARCH_INDEXES.some((index) => index.name === name)) continue;
-    await knowledgeBase(db).dropSearchIndex(name);
-  }
 }
 
 async function areIndexesReady(db: Db): Promise<boolean> {
@@ -118,17 +114,17 @@ async function areIndexesReady(db: Db): Promise<boolean> {
 
 /**
  * Finds up to 5 entries that are most relevant to a text. Incidents use hybrid search over all
- * entries. The evaluation also tries the other methods, and allows only seed entries.
+ * entries. The evaluation also tries each search alone, and allows only seed entries.
  */
 export async function findExamples(
   db: Db,
   embed: Embed,
   text: string,
-  { method = "hybrid", origin }: { method?: SearchMethod; origin?: Origin } = {},
+  { search = "hybrid", origin }: { search?: SearchType; origin?: Origin } = {},
 ): Promise<Example[]> {
   const rankings = await Promise.all([
-    method === "keyword" ? [] : embed(text).then((vector) => searchByMeaning(db, vector, origin)),
-    method === "vector" ? [] : searchByKeywords(db, text, origin),
+    search === "keyword" ? [] : embed(text).then((vector) => searchByMeaning(db, vector, origin)),
+    search === "vector" ? [] : searchByKeywords(db, text, origin),
   ]);
 
   return fuseRankings(rankings, EXAMPLE_COUNT).map(({ _id, text, category, priority }) => ({
@@ -145,7 +141,7 @@ export function searchByMeaning(
   queryVector: number[],
   origin?: Origin,
 ): Promise<FoundEntry[]> {
-  return search(db, {
+  return runSearch(db, {
     $vectorSearch: {
       index: VECTOR_INDEX.name,
       path: "embedding",
@@ -161,13 +157,36 @@ export function searchByMeaning(
 export function searchByKeywords(db: Db, text: string, origin?: Origin): Promise<FoundEntry[]> {
   const words = { text: { query: text.slice(0, MAX_SEARCH_LENGTH), path: "text" } };
   const filter = origin ? [{ equals: { path: "origin", value: origin } }] : [];
-  return search(db, {
+  return runSearch(db, {
     $search: { index: KEYWORD_INDEX.name, compound: { must: [words], filter } },
   });
 }
 
-function search(db: Db, stage: Document): Promise<FoundEntry[]> {
+function runSearch(db: Db, stage: Document): Promise<FoundEntry[]> {
   return knowledgeBase(db)
     .aggregate<FoundEntry>([stage, { $limit: RESULTS_PER_SEARCH }, { $unset: "embedding" }])
     .toArray();
+}
+
+/** Counts the entries that both searches can find. New entries take a moment to be searchable. */
+export async function countSearchable(db: Db, origin: Origin): Promise<number> {
+  const total = await knowledgeBase(db).countDocuments({ origin });
+  const vectorSearch = {
+    index: VECTOR_INDEX.name,
+    path: "embedding",
+    queryVector: Array(EMBEDDING_DIMENSIONS).fill(1),
+    exact: true,
+    limit: Math.max(total, 1),
+    filter: { origin },
+  };
+  const keywordSearch = {
+    index: KEYWORD_INDEX.name,
+    equals: { path: "origin", value: origin },
+  };
+  const [byMeaning, byKeywords] = await Promise.all(
+    [{ $vectorSearch: vectorSearch }, { $search: keywordSearch }].map((stage) =>
+      knowledgeBase(db).aggregate([stage, { $project: { _id: 1 } }]).toArray(),
+    ),
+  );
+  return Math.min(byMeaning?.length ?? 0, byKeywords?.length ?? 0);
 }
