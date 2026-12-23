@@ -27,7 +27,7 @@ const CHANGING_DETAILS = [
   /\d+([.,]\d+)*/g,
 ];
 
-/** Error logs with the same fingerprint are repeats of one problem on one machine. */
+// Error logs with the same fingerprint are repeats of one problem on one machine.
 export function fingerprintErrorLog(machine: string, text: string): string {
   const stableText = CHANGING_DETAILS.reduce(
     (current, detail) => current.replace(detail, PLACEHOLDER),

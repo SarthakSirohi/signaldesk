@@ -3,14 +3,13 @@ import type { ErrorLog } from "../grouping.js";
 
 interface ErrorTemplate {
   machine: string;
-  /** May contain {number}, {ip} and {id}, which fillIn replaces. */
+  // May contain {number}, {ip} and {id}, which fillIn replaces.
   text: string;
 }
 
-/**
- * Realistic errors for trying out the LLM on error logs and for measuring what grouping saves. They have no labels, so there is no right
- * answer to score them against, and they are not evaluation items (ADR 0008).
- */
+// Realistic errors for trying out the LLM on error logs and for measuring what grouping saves.
+// They have no labels, so there is no right answer to score them against, and they are not
+// evaluation items (ADR 0008).
 export const ERROR_TEMPLATES: ErrorTemplate[] = [
   { machine: "checkout-api-1", text: "Card charge for order {number} declined by processor: insufficient_funds" },
   { machine: "gateway-1", text: "All 3 upstream servers for /api/checkout are unhealthy, returning 503 to every request" },
@@ -59,12 +58,12 @@ export const ERROR_TEMPLATES: ErrorTemplate[] = [
   { machine: "licences-1", text: "Licence server reports {number} seats in use, 0 seats left" },
 ];
 
-/** Creates one error log from each template. The result is the same every time. */
+// Creates one error log from each template. The result is the same every time.
 export function createSyntheticErrors(): ErrorLog[] {
   return ERROR_TEMPLATES.map(({ machine, text }) => ({ machine, text: fillIn(text) }));
 }
 
-/** Replaces the placeholders with realistic details. The same template and seed give the same text. */
+// Replaces the placeholders with realistic details. The same template and seed give the same text.
 export function fillIn(template: string, seed = template): string {
   const bytes = createHash("sha256").update(seed).digest();
   return template

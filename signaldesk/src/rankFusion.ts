@@ -1,10 +1,8 @@
 // The usual constant for Reciprocal Rank Fusion. It keeps one first place from deciding everything.
 export const K = 60;
 
-/**
- * Merges rankings of the same kind of result with Reciprocal Rank Fusion. Each ranking gives a
- * result 1 / (K + its rank), counted from 1, and the results with the highest totals come first.
- */
+// Merges rankings of the same kind of result with Reciprocal Rank Fusion. Each ranking gives a
+// result 1 / (K + its rank), counted from 1, and the results with the highest totals come first.
 export function fuseRankings<Result extends { _id: string }>(
   rankings: Result[][],
   limit: number,

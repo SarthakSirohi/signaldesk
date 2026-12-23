@@ -6,7 +6,7 @@ export type Message =
   | { to: "slack"; text: string }
   | { to: "github"; title: string; body: string };
 
-/** What a message needs from an incident, which must have a classification or a review. */
+// What a message needs from an incident, which must have a classification or a review.
 export type MessageIncident = Pick<
   WithId<Incident>,
   "_id" | "text" | "classification" | "finalConfidence"
@@ -15,7 +15,7 @@ export type MessageIncident = Pick<
 const MAX_TEXT_LENGTH = 3000;
 const MAX_FIRST_LINE_LENGTH = 100;
 
-/** The message that carries out an action. */
+// The message that carries out an action.
 export function actionMessage(type: ActionType, incident: MessageIncident): Message {
   if (type === "slack") return slackMessage(headingOf(incident), incident);
 
@@ -35,7 +35,7 @@ export function actionMessage(type: ActionType, incident: MessageIncident): Mess
   };
 }
 
-/** Tells reviewers that an uncertain incident is waiting for them. */
+// Tells reviewers that an uncertain incident is waiting for them.
 export function reviewNoticeMessage(incident: MessageIncident) {
   return slackMessage(`An incident needs review. Suggestion: ${headingOf(incident)}`, incident);
 }
@@ -66,7 +66,7 @@ function certaintyOf({ review, finalConfidence }: MessageIncident): string {
   return review ? "reviewed by a person" : `final confidence: ${finalConfidence}`;
 }
 
-/** The LLM's reason, unless a review corrected the classification that it explains. */
+// The LLM's reason, unless a review corrected the classification that it explains.
 function reasonOf({ review, classification }: MessageIncident): string | undefined {
   const isCorrected =
     review &&
@@ -74,12 +74,12 @@ function reasonOf({ review, classification }: MessageIncident): string | undefin
   return isCorrected ? undefined : classification?.reason;
 }
 
-/** Otherwise text such as <!channel> from a customer would notify everyone. */
+// Otherwise text such as <!channel> from a customer would notify everyone.
 function escapeForSlack(text: string): string {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
-/** Otherwise text from a customer could mention people, link to other issues or add formatting. */
+// Otherwise text from a customer could mention people, link to other issues or add formatting.
 function codeBlock(text: string): string {
   const shortened = shorten(text);
   const longestRun = Math.max(2, ...(shortened.match(/`+/g) ?? []).map((run) => run.length));

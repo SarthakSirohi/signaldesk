@@ -1,11 +1,11 @@
 import { Kafka, logLevel, Partitioners, type Producer } from "kafkajs";
 import type { Ticket } from "./tickets.js";
 
-/** The pipeline's own topic, created by its kafka-init container. */
+// The pipeline's own topic, created by its kafka-init container.
 export const LOGS_TOPIC = "logs";
 export const TICKETS_TOPIC = "tickets";
 
-/** Rejects when the broker can't be reached. */
+// Rejects when the broker can't be reached.
 export async function checkKafka(broker: string): Promise<void> {
   const kafka = new Kafka({
     clientId: "signaldesk-health",
@@ -24,7 +24,7 @@ export async function checkKafka(broker: string): Promise<void> {
   }
 }
 
-/** Gives up within about 10 seconds, because a support user is waiting for the answer. */
+// Gives up within about 10 seconds, because a support user is waiting for the answer.
 export function createTicketProducer(broker: string): Producer {
   return new Kafka({
     clientId: "signaldesk-api",
@@ -35,7 +35,7 @@ export function createTicketProducer(broker: string): Producer {
   }).producer({ createPartitioner: Partitioners.DefaultPartitioner });
 }
 
-/** Resolves once Kafka has stored the ticket. */
+// Resolves once Kafka has stored the ticket.
 export async function publishTicket(producer: Producer, ticket: Ticket): Promise<void> {
   // Does nothing when already connected. Connecting here lets the API start without Kafka.
   await producer.connect();
@@ -45,7 +45,7 @@ export async function publishTicket(producer: Producer, ticket: Ticket): Promise
   });
 }
 
-/** Creates the tickets topic. Returns false when it already exists. */
+// Creates the tickets topic. Returns false when it already exists.
 export async function createTicketsTopic(broker: string): Promise<boolean> {
   const admin = new Kafka({ clientId: "signaldesk-init", brokers: [broker] }).admin();
 

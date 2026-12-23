@@ -4,7 +4,6 @@ const mongoose = require("mongoose");
 const { Kafka } = require("kafkajs");
 const Log = require("./models/Log");
 
-// Configuration
 const MONGODB_URI =
   process.env.MONGODB_URI || process.env.MONGO_URI;
 
@@ -20,21 +19,17 @@ const KAFKA_GROUP_ID =
 
 const VALID_LEVELS = ["DEBUG", "INFO", "WARN", "ERROR"];
 
-// Kafka client
 const kafka = new Kafka({
   clientId: "logging-system-consumer",
   brokers: [KAFKA_BROKER],
 });
 
-// Consumer reads messages from the main topic
 const consumer = kafka.consumer({
   groupId: KAFKA_GROUP_ID,
 });
 
-// Producer sends failed messages to the DLQ topic
 const dlqProducer = kafka.producer();
 
-// Gracefully disconnect services
 async function shutdown() {
   console.log("Shutting down Kafka consumer...");
 
@@ -93,24 +88,20 @@ async function sendToDLQ({
   });
 }
 
-// Start the Kafka consumer
 async function startConsumer() {
   if (!MONGODB_URI) {
     throw new Error("Missing MONGODB_URI or MONGO_URI");
   }
 
-  // Connect to MongoDB
   await mongoose.connect(MONGODB_URI);
   console.log("Connected to MongoDB");
 
-  // Connect the consumer and DLQ producer
   await consumer.connect();
   console.log("Connected to Kafka consumer");
 
   await dlqProducer.connect();
   console.log("Connected to DLQ producer");
 
-  // Subscribe to the main logs topic
   await consumer.subscribe({
     topic: KAFKA_TOPIC,
     fromBeginning: true,
@@ -118,14 +109,12 @@ async function startConsumer() {
 
   console.log(`Listening to Kafka topic: ${KAFKA_TOPIC}`);
 
-  // KafkaJS calls eachMessage for each consumed message
   await consumer.run({
     eachMessage: async ({ topic, partition, message }) => {
       const originalMessage = message.value
         ? message.value.toString()
         : null;
 
-      // 1. Handle empty messages
       if (originalMessage === null) {
         await sendToDLQ({
           originalMessage: null,
@@ -138,7 +127,6 @@ async function startConsumer() {
         return;
       }
 
-      // 2. Parse JSON
       let log;
 
       try {
@@ -155,7 +143,6 @@ async function startConsumer() {
         return;
       }
 
-      // 3. Validate the log
       const isValid =
         log !== null &&
         typeof log === "object" &&
@@ -182,7 +169,6 @@ async function startConsumer() {
         return;
       }
 
-      // 4. Save valid logs to MongoDB
       // If this fails, throw the error so the failure isn't
       // silently treated as a successfully processed message.
       await Log.create({

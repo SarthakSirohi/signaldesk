@@ -5,16 +5,14 @@ import type { EvaluationItem } from "./evaluationItems.js";
 import type { SavedResults } from "./results.js";
 
 export interface MethodSteps {
-  /** Absent for a method without examples. */
+  // Absent for a method without examples.
   findExamples?: (text: string) => Promise<Example[]>;
   classify: Classify;
 }
 
-/**
- * Classifies the items that have no result yet, and saves each result as it finishes. An invalid
- * reply is saved as a failure. Any other error stops the run, because the LLM or the search did
- * not answer and the item can be tried again later.
- */
+// Classifies the items that have no result yet, and saves each result as it finishes. An invalid
+// reply is saved as a failure. Any other error stops the run, because the LLM or the search did
+// not answer and the item can be tried again later.
 export async function evaluateItems(
   items: EvaluationItem[],
   saved: SavedResults,

@@ -14,7 +14,6 @@ process.env.MONGO_URI = testMongoUri;
 const app = require("../server");
 const Log = require("../models/Log");
 
-// Known data used by our tests
 const testLogs = [
   {
     message: "Database connection failed",
@@ -51,29 +50,21 @@ async function seedLogs() {
 }
 
 describe("Logging API", function () {
-  // Connect to the dedicated test database.
   before(async function () {
     await mongoose.connect(testMongoUri);
   });
 
-  // Start every test with an empty logs collection.
   beforeEach(async function () {
     await Log.deleteMany({});
   });
 
-  // Clean up after each test.
   afterEach(async function () {
     await Log.deleteMany({});
   });
 
-  // Disconnect after the entire suite.
   after(async function () {
     await mongoose.disconnect();
   });
-
-  // --------------------------------------------------
-  // 1. HEALTH CHECK
-  // --------------------------------------------------
 
   describe("GET /health", function () {
     it("should return HTTP 200", async function () {
@@ -90,11 +81,6 @@ describe("Logging API", function () {
       });
     });
   });
-
-
-  // --------------------------------------------------
-  // 3. RETRIEVE LOGS
-  // --------------------------------------------------
 
   describe("GET /logs", function () {
     it("should return an array of logs and pagination metadata", async function () {
@@ -130,10 +116,6 @@ describe("Logging API", function () {
     });
   });
 
-  // --------------------------------------------------
-  // 4. FILTER BY LEVEL
-  // --------------------------------------------------
-
   describe("GET /logs - level filter", function () {
     it("should return only logs with the requested level", async function () {
       await seedLogs();
@@ -158,10 +140,6 @@ describe("Logging API", function () {
       expect(response.body.logs).to.be.empty;
     });
   });
-
-  // --------------------------------------------------
-  // 5. FILTER BY MESSAGE
-  // --------------------------------------------------
 
   describe("GET /logs - message filter", function () {
     it("should find messages containing the search term", async function () {
@@ -193,10 +171,6 @@ describe("Logging API", function () {
     });
   });
 
-  // --------------------------------------------------
-  // 6. FILTER BY MACHINE ID
-  // --------------------------------------------------
-
   describe("GET /logs - machine_id filter", function () {
     it("should return only logs from the requested machine", async function () {
       await seedLogs();
@@ -215,10 +189,6 @@ describe("Logging API", function () {
     });
   });
 
-  // --------------------------------------------------
-  // 7. FILTER BY REQUEST ID
-  // --------------------------------------------------
-
   describe("GET /logs - request_id filter", function () {
     it("should return only logs for the requested request ID", async function () {
       await seedLogs();
@@ -233,10 +203,6 @@ describe("Logging API", function () {
       );
     });
   });
-
-  // --------------------------------------------------
-  // 8. FILTER BY TIME RANGE
-  // --------------------------------------------------
 
   describe("GET /logs - time range", function () {
     it("should return logs inside the requested time range", async function () {
@@ -293,10 +259,6 @@ describe("Logging API", function () {
       expect(response.body).to.have.property("error");
     });
   });
-
-  // --------------------------------------------------
-  // 9. PAGINATION
-  // --------------------------------------------------
 
   describe("GET /logs - pagination", function () {
     it("should respect the requested limit", async function () {
@@ -368,10 +330,6 @@ describe("Logging API", function () {
       expect(response.status).to.equal(400);
     });
   });
-
-  // --------------------------------------------------
-  // 10. COMBINED FILTERS
-  // --------------------------------------------------
 
   describe("GET /logs - combined filters", function () {
     it("should apply multiple filters together", async function () {

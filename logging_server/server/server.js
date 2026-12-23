@@ -14,7 +14,6 @@ const MONGODB_URI =
 app.use(cors());
 app.use(express.json());
 
-// Health check
 app.get("/health", (req, res) => {
   res.json({ status: "ok" });
 });
@@ -32,7 +31,6 @@ app.get("/logs", async (req, res) => {
       endTime,
     } = req.query;
 
-    // Build the MongoDB filter
     const filter = {};
 
     if (level) {
@@ -60,7 +58,6 @@ app.get("/logs", async (req, res) => {
       filter.request_id = request_id;
     }
 
-    // Filter by timestamp range
     if (startTime || endTime) {
       const startDate = startTime
         ? new Date(startTime)
@@ -103,7 +100,6 @@ app.get("/logs", async (req, res) => {
       }
     }
 
-    // Pagination
     const rawLimit = req.query.limit;
     const rawOffset = req.query.offset;
 
@@ -114,7 +110,6 @@ app.get("/logs", async (req, res) => {
     const requestedOffset =
       rawOffset === undefined ? 0 : Number(rawOffset);
 
-    // Validate limit
     if (
       !Number.isInteger(requestedLimit) ||
       requestedLimit < 1 ||
@@ -125,7 +120,6 @@ app.get("/logs", async (req, res) => {
       });
     }
 
-    // Validate offset
     if (
       !Number.isInteger(requestedOffset) ||
       requestedOffset < 0
@@ -138,7 +132,6 @@ app.get("/logs", async (req, res) => {
     const limit = requestedLimit;
     const offset = requestedOffset;
 
-    // Fetch the page and total matching count concurrently
     const [logs, count] = await Promise.all([
       Log.find(filter)
         .sort({ timestamp: -1 })
@@ -163,7 +156,6 @@ app.get("/logs", async (req, res) => {
   }
 });
 
-// Connect to MongoDB, then start the server
 async function startServer() {
   try {
     if (!MONGODB_URI) {

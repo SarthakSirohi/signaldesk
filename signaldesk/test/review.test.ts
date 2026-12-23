@@ -23,7 +23,7 @@ const onlyIncident = async () => {
   return incident;
 };
 
-/** Processes one new incident at the start, and returns its ID. */
+// Processes one new incident at the start, and returns its ID.
 async function processOne(labels: Labels, needsReview: boolean): Promise<string> {
   const triage: Triage = async () => ({
     classification: { ...labels, llmConfidence: 0.9, reason: "The disk is full." },
@@ -37,7 +37,7 @@ async function processOne(labels: Labels, needsReview: boolean): Promise<string>
   return String((await onlyIncident())._id);
 }
 
-/** Lets one incident fail on all 4 tries, so that it has no classification. Returns its ID. */
+// Lets one incident fail on all 4 tries, so that it has no classification. Returns its ID.
 async function failOne(): Promise<string> {
   const fails: Triage = async () => {
     throw new Error("Ollama is not running");
@@ -47,7 +47,7 @@ async function failOne(): Promise<string> {
   return String((await onlyIncident())._id);
 }
 
-/** A sender that remembers where it sent messages, and fails for a service that is down. */
+// A sender that remembers where it sent messages, and fails for a service that is down.
 function fakeSender(down?: Message["to"]) {
   const sentTo: Message["to"][] = [];
   const sender: Sender = {
@@ -172,7 +172,7 @@ describe("reviewing a FAILED incident without a classification", () => {
 });
 
 describe("reviewing an incident whose actions FAILED", () => {
-  /** Its GitHub Issue is sent at the start, but its Slack message never. */
+  // Its GitHub Issue is sent at the start, but its Slack message never.
   async function failToSendSlack(): Promise<string> {
     const id = await processOne({ category: "bug", priority: "P0" }, false);
     for (const seconds of [0, 30, 150, 750]) {

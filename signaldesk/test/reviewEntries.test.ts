@@ -39,7 +39,7 @@ const embed: Embed = async (value) =>
     index === (/export/i.test(value) ? 0 : 1) ? 1 : 0.01,
   );
 
-/** Processes one new ticket, which the LLM calls a P0 outage. Returns its incident's ID. */
+// Processes one new ticket, which the LLM calls a P0 outage. Returns its incident's ID.
 async function processOne({ needsReview }: { needsReview: boolean }): Promise<string> {
   const triage: Triage = async () => ({
     classification: { category: "outage", priority: "P0", llmConfidence: 0.9, reason: "It hangs." },

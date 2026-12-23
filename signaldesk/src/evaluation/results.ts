@@ -7,11 +7,11 @@ import type { Example } from "../knowledgeBase.js";
 export interface RunDetails {
   method: string;
   model: string;
-  /** Changes with the model's version, the prompt and, for a RAG method, the search settings. */
+  // Changes with the model's version, the prompt and, for a RAG method, the search settings.
   requestHash: string;
-  /** Changes with the evaluated items and their labels. */
+  // Changes with the evaluated items and their labels.
   itemsHash: string;
-  /** The searched seed entries. Absent for a method without examples. */
+  // The searched seed entries. Absent for a method without examples.
   knowledge?: { seedEntries: number; hash: string };
   hardware: { cpu: string; ramGib: number; gpu: string };
 }
@@ -19,7 +19,7 @@ export interface RunDetails {
 export type ItemResult = {
   id: string;
   latencyMs: number;
-  /** Absent for a method without examples. */
+  // Absent for a method without examples.
   examples?: Pick<Example, "id" | "category">[];
 } & (
   | { classification: Classification; error?: undefined }
@@ -32,10 +32,8 @@ export interface SavedResults {
   add(result: ItemResult): Promise<void>;
 }
 
-/**
- * Opens the results of an earlier run to continue it, or starts a new file. The first line holds
- * the run's details, and each later line one result.
- */
+// Opens the results of an earlier run to continue it, or starts a new file. The first line holds
+// the run's details, and each later line one result.
 export async function openResults(file: string, run: RunDetails): Promise<SavedResults> {
   const content = await readFile(file, "utf8").catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") return "";

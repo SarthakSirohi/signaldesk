@@ -6,10 +6,8 @@ import type { Triage, TriageResult } from "./triage.js";
 
 export interface ProcessedIncident {
   incident: WithId<Incident>;
-  /**
-   * "lock lost" means that another worker took over, so this result was not saved.
-   * "given back" means that this worker is stopping, so the try does not count.
-   */
+  // "lock lost" means that another worker took over, so this result was not saved.
+  // "given back" means that this worker is stopping, so the try does not count.
   outcome:
     | "done"
     | "actions pending"
@@ -21,7 +19,7 @@ export interface ProcessedIncident {
   error?: string;
 }
 
-/** Claims and classifies one incident. Returns null when none can be claimed. */
+// Claims and classifies one incident. Returns null when none can be claimed.
 export async function processNextIncident(
   db: Db,
   triage: Triage,
@@ -42,7 +40,7 @@ export async function processNextIncident(
   return saveResult(db, incident, result, getNow());
 }
 
-/** Saves the result, together with everything that must still be sent because of it. */
+// Saves the result, together with everything that must still be sent because of it.
 async function saveResult(
   db: Db,
   incident: WithId<Incident>,
@@ -72,7 +70,7 @@ async function saveResult(
   );
 }
 
-/** Claims the incident that has waited longest, or returns null when none can be claimed. */
+// Claims the incident that has waited longest, or returns null when none can be claimed.
 export async function claimIncident(db: Db, now: Date): Promise<WithId<Incident> | null> {
   await releaseExpiredClaims(db, now);
 
@@ -87,7 +85,7 @@ export async function claimIncident(db: Db, now: Date): Promise<WithId<Incident>
   );
 }
 
-/** Ends claims whose lock has expired, usually because the worker crashed. */
+// Ends claims whose lock has expired, usually because the worker crashed.
 async function releaseExpiredClaims(db: Db, now: Date): Promise<void> {
   const expired = { status: "PROCESSING", claimableAt: { $lte: now } } as const;
   const lastError = LOCK_EXPIRED;
@@ -102,7 +100,7 @@ async function releaseExpiredClaims(db: Db, now: Date): Promise<void> {
   );
 }
 
-/** Ends a claim without counting the try, because the worker is stopping. */
+// Ends a claim without counting the try, because the worker is stopping.
 async function giveBack(
   db: Db,
   incident: WithId<Incident>,
@@ -141,7 +139,7 @@ async function recordFailure(
   return { incident, outcome: saved ? outcome : "lock lost", error };
 }
 
-/** Saves the end of a try, unless another worker has claimed the incident since. */
+// Saves the end of a try, unless another worker has claimed the incident since.
 async function finishClaim(
   db: Db,
   { _id, tries }: WithId<Incident>,

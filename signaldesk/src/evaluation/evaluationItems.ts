@@ -5,22 +5,22 @@ import { overlapOf, wordsOf } from "./nearCopy.js";
 
 const THRESHOLD_TICKETS = 35;
 const TOTAL_TICKETS = 105;
-/** Two tickets are near copies when they share more than this part of all their words. */
+// Two tickets are near copies when they share more than this part of all their words.
 const NEAR_COPY_SHARE = 0.6;
 
 export interface EvaluationItem {
   id: string;
-  /** Threshold items choose the threshold. Test items are kept for the final comparison. */
+  // Threshold items choose the threshold. Test items are kept for the final comparison.
   split: "threshold" | "test";
   text: string;
-  /** The right answers, mapped from the dataset's own labels (ADR 0008). */
+  // The right answers, mapped from the dataset's own labels (ADR 0008).
   category: Category;
   priority: Priority;
 }
 
 type LabelledTicket = DatasetTicket & { category: Category };
 
-/** Selects the 105 evaluation items. The same tickets always give the same items. */
+// Selects the 105 evaluation items. The same tickets always give the same items.
 export function selectItems(tickets: DatasetTicket[]): EvaluationItem[] {
   return pickEvenly(tickets).map((ticket, index) => ({
     id: ticket.id,
@@ -31,7 +31,7 @@ export function selectItems(tickets: DatasetTicket[]): EvaluationItem[] {
   }));
 }
 
-/** Takes one ticket from each category in turn, so any part of the result is evenly spread. */
+// Takes one ticket from each category in turn, so any part of the result is evenly spread.
 function pickEvenly(tickets: DatasetTicket[]): LabelledTicket[] {
   const waiting = CATEGORIES.map((category) => ({
     category,
@@ -54,19 +54,19 @@ function pickEvenly(tickets: DatasetTicket[]): LabelledTicket[] {
   return picked;
 }
 
-/** The dataset repeats some tickets with a few words changed. */
+// The dataset repeats some tickets with a few words changed.
 function isNearCopy(a: DatasetTicket, b: DatasetTicket): boolean {
   return overlapOf(wordsOf(textOf(a)), wordsOf(textOf(b))) > NEAR_COPY_SHARE;
 }
 
-/** The tickets of one category, in an order that is always the same. */
+// The tickets of one category, in an order that is always the same.
 export function shuffledTicketsOf(category: Category, tickets: DatasetTicket[]): LabelledTicket[] {
   return shuffle(
     tickets.filter((ticket): ticket is LabelledTicket => ticket.category === category),
   );
 }
 
-/** Mixes items in an order that looks random but depends only on their IDs. */
+// Mixes items in an order that looks random but depends only on their IDs.
 function shuffle<Item extends { id: string }>(items: Item[]): Item[] {
   return items
     .map((item) => ({ item, position: hash(item.id) }))

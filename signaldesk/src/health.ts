@@ -1,4 +1,4 @@
-/** Resolves when the dependency can be used, and rejects with the reason when it can't. */
+// Resolves when the dependency can be used, and rejects with the reason when it can't.
 export type Check = () => Promise<void>;
 
 export type DependencyHealth =
@@ -10,7 +10,7 @@ export interface Health<Name extends string> {
   dependencies: Record<Name, DependencyHealth>;
 }
 
-/** Runs every check at once. A failed or slow check never affects the others. */
+// Runs every check at once. A failed or slow check never affects the others.
 export async function getHealth<Name extends string>(
   checks: Record<Name, Check>,
   timeoutMs = 3000,

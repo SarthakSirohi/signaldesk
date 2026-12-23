@@ -4,10 +4,8 @@ import { CATEGORIES, PRIORITIES } from "./classifier.js";
 import { findIncident, type Incident, incidents, labelsOf } from "./database.js";
 import { actionsFor } from "./rules.js";
 
-/**
- * What a reviewer submits: only the corrections, so {} approves. Strict, so that a misspelt
- * correction is refused instead of approving.
- */
+// What a reviewer submits: only the corrections, so {} approves. Strict, so that a misspelt
+// correction is refused instead of approving.
 export const submittedReviewSchema = z.strictObject(
   {
     category: z.enum(CATEGORIES, `must be one of: ${CATEGORIES.join(", ")}`).optional(),
@@ -22,10 +20,10 @@ export type ReviewResult =
   | { outcome: "reviewed"; incident: WithId<Incident> }
   | { outcome: "not found" }
   | { outcome: "not reviewable"; status: Incident["status"] }
-  /** There is nothing to approve, so the reviewer must give both a category and a priority. */
+  // There is nothing to approve, so the reviewer must give both a category and a priority.
   | { outcome: "incomplete" };
 
-/** Saves a human's decision about an incident, together with the actions that it calls for. */
+// Saves a human's decision about an incident, together with the actions that it calls for.
 export async function reviewIncident(
   db: Db,
   id: string,

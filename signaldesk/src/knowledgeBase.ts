@@ -44,7 +44,7 @@ const KEYWORD_INDEX = {
 };
 const SEARCH_INDEXES = [VECTOR_INDEX, KEYWORD_INDEX];
 
-/** The settings that decide which examples are found. The evaluation notices when they change. */
+// The settings that decide which examples are found. The evaluation notices when they change.
 export const SEARCH_SETTINGS = {
   EXAMPLE_COUNT,
   RANK_FUSION_K: K,
@@ -53,14 +53,14 @@ export const SEARCH_SETTINGS = {
   SEARCH_INDEXES,
 };
 
-/** Hybrid merges the results of the other two. */
+// Hybrid merges the results of the other two.
 export type SearchType = "vector" | "keyword" | "hybrid";
 type Origin = KnowledgeEntry["origin"];
 
 export interface KnowledgeEntry {
-  /** A seed entry has its ticket's ID, and a review entry has "review-" and its incident's ID. */
+  // A seed entry has its ticket's ID, and a review entry has "review-" and its incident's ID.
   _id: string;
-  /** Where it came from: the prepared dataset, or a human review. */
+  // Where it came from: the prepared dataset, or a human review.
   origin: "seed" | "review";
   text: string;
   category: Category;
@@ -68,7 +68,7 @@ export interface KnowledgeEntry {
   embedding: number[];
 }
 
-/** A knowledge base entry that was retrieved for an incident. */
+// A knowledge base entry that was retrieved for an incident.
 export interface Example {
   id: string;
   text: string;
@@ -78,14 +78,14 @@ export interface Example {
 
 type FoundEntry = Omit<KnowledgeEntry, "embedding">;
 
-/** Turns a text into numbers, so that texts with similar meanings get similar numbers. */
+// Turns a text into numbers, so that texts with similar meanings get similar numbers.
 export type Embed = (text: string) => Promise<number[]>;
 
 export function knowledgeBase(db: Db): Collection<KnowledgeEntry> {
   return db.collection<KnowledgeEntry>("knowledge_base");
 }
 
-/** Creates the search indexes that are missing, and waits until all of them can be used. */
+// Creates the search indexes that are missing, and waits until all of them can be used.
 export async function createSearchIndexes(db: Db): Promise<void> {
   const { collectionName } = knowledgeBase(db);
   const exists = await db.listCollections({ name: collectionName }).hasNext();
@@ -112,10 +112,8 @@ async function areIndexesReady(db: Db): Promise<boolean> {
   );
 }
 
-/**
- * Finds up to 5 entries that are most relevant to a text. Incidents use hybrid search over all
- * entries. The evaluation also tries each search alone, and allows only seed entries.
- */
+// Finds up to 5 entries that are most relevant to a text. Incidents use hybrid search over all
+// entries. The evaluation also tries each search alone, and allows only seed entries.
 export async function findExamples(
   db: Db,
   embed: Embed,
@@ -135,7 +133,7 @@ export async function findExamples(
   }));
 }
 
-/** Vector search. Exact, because the knowledge base is small and results should be repeatable. */
+// Vector search. Exact, because the knowledge base is small and results should be repeatable.
 export function searchByMeaning(
   db: Db,
   queryVector: number[],
@@ -153,7 +151,7 @@ export function searchByMeaning(
   });
 }
 
-/** BM25 search: rare words that a text shares with an entry count the most. */
+// BM25 search: rare words that a text shares with an entry count the most.
 export function searchByKeywords(db: Db, text: string, origin?: Origin): Promise<FoundEntry[]> {
   const words = { text: { query: text.slice(0, MAX_SEARCH_LENGTH), path: "text" } };
   const filter = origin ? [{ equals: { path: "origin", value: origin } }] : [];
@@ -168,7 +166,7 @@ function runSearch(db: Db, stage: Document): Promise<FoundEntry[]> {
     .toArray();
 }
 
-/** Counts the entries that both searches can find. New entries take a moment to be searchable. */
+// Counts the entries that both searches can find. New entries take a moment to be searchable.
 export async function countSearchable(db: Db, origin: Origin): Promise<number> {
   const total = await knowledgeBase(db).countDocuments({ origin });
   const vectorSearch = {

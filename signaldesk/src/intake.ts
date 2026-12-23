@@ -19,7 +19,7 @@ const logSchema = z.object({
   timestamp: z.union([z.string(), z.number()]).pipe(z.coerce.date()),
 });
 
-/** Turns error logs and tickets from Kafka into incidents until the returned consumer is disconnected. */
+// Turns error logs and tickets from Kafka into incidents until the returned consumer is disconnected.
 export async function startIntake(broker: string, db: Db): Promise<Consumer> {
   const consumer = new Kafka({ clientId: "signaldesk-worker", brokers: [broker] }).consumer({
     groupId: CONSUMER_GROUP,
@@ -54,13 +54,12 @@ export async function startIntake(broker: string, db: Db): Promise<Consumer> {
   return consumer;
 }
 
-/** Returns undefined for a valid log at another level, and throws when the log is invalid. */
+// Returns undefined for a valid log at another level, and throws when the log is invalid.
 function readErrorLog(value: Buffer | null): ErrorLog | undefined {
   const log = logSchema.parse(readJson(value));
   return log.level === "ERROR" ? { machine: log.machine_id, text: log.message } : undefined;
 }
 
-/** Throws when the ticket is invalid. */
 function readTicket(value: Buffer | null): Ticket {
   return ticketSchema.parse(readJson(value));
 }

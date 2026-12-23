@@ -1,7 +1,5 @@
-/**
- * Calls a service, or rejects with an error that names the service and the reason. The error can
- * be seen in the API, so the settings must rule out secrets that fetch would show (see config.ts).
- */
+// Calls a service, or rejects with an error that names the service and the reason. The error can
+// be seen in the API, so the settings must rule out secrets that fetch would show (see config.ts).
 export async function request(
   service: string,
   url: string | URL,

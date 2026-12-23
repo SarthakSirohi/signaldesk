@@ -42,7 +42,8 @@ const working = Promise.all([
 ]);
 console.log("SignalDesk worker is running");
 
-// Intake, processing and sending run in the background. This loop closes quiet incidents and logs health changes.
+// Intake, processing and sending run in the background. This loop closes quiet incidents and logs
+// health changes.
 let lastHealth = "";
 while (!stopping.signal.aborted) {
   const health = JSON.stringify(await getHealth(checks));
@@ -65,7 +66,7 @@ await intake.disconnect();
 await working;
 await mongo.close();
 
-/** Classifies one incident. Returns whether there was one. */
+// Classifies one incident. Returns whether there was one.
 async function processIncident(): Promise<boolean> {
   const triage = createTriage(mongo.db(), await getEmbedder(), classify, config.threshold);
   const processed = await processNextIncident(mongo.db(), triage, undefined, stopping.signal);
@@ -76,17 +77,15 @@ async function processIncident(): Promise<boolean> {
   return true;
 }
 
-/** Adds one reviewed incident to the knowledge base. Returns whether there was one. */
+// Adds one reviewed incident to the knowledge base. Returns whether there was one.
 async function addReviewEntry(): Promise<boolean> {
   const id = await addNextReviewEntry(mongo.db(), await getEmbedder());
   if (id) console.log(`Added ${id} to the knowledge base`);
   return id !== null;
 }
 
-/**
- * Loads the embedding model once for both loops that need it, or again after a failure. Only those
- * loops wait for it, because the first download takes a while and must not hold up intake.
- */
+// Loads the embedding model once for both loops that need it, or again after a failure. Only those
+// loops wait for it, because the first download takes a while and must not hold up intake.
 function getEmbedder(): Promise<Embed> {
   embedder ??= loadEmbedder(config.modelCacheDir).catch((error: unknown) => {
     embedder = undefined;
@@ -95,7 +94,7 @@ function getEmbedder(): Promise<Embed> {
   return embedder;
 }
 
-/** Sends one incident's actions or one review notice, if any is due. */
+// Sends one incident's actions or one review notice, if any is due.
 async function sendNext(kind: "Actions" | "Review notice", send: typeof sendNextActions) {
   const result = await send(mongo.db(), sender);
   if (result) {
@@ -110,7 +109,7 @@ function logTry(what: string, tries: number, outcome: string, error?: string): v
   console.log(`${what}, try ${tries}: ${outcome}${error ? ` (${error})` : ""}`);
 }
 
-/** Repeats a piece of work until the worker stops. Pauses for a second when it returns false. */
+// Repeats a piece of work until the worker stops. Pauses for a second when it returns false.
 async function repeat(description: string, work: () => Promise<boolean>): Promise<void> {
   while (!stopping.signal.aborted) {
     try {

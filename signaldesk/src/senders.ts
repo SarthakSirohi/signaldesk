@@ -4,21 +4,21 @@ import type { Message } from "./messages.js";
 export interface SenderSettings {
   slackWebhookUrl: string;
   githubToken: string;
-  /** Such as owner/name. */
+  // Such as owner/name.
   githubRepo: string;
 }
 
 export interface Sender {
-  /** Whether messages are only recorded, not delivered. */
+  // Whether messages are only recorded, not delivered.
   isMock: boolean;
-  /** Rejects when the message could not be delivered. */
+  // Rejects when the message could not be delivered.
   send(message: Message): Promise<void>;
 }
 
 // Must stay well within the lock, and within the 15 s that Compose allows for a clean shutdown.
 const TIMEOUT_MS = 10 * 1000;
 
-/** Creates a sender for Slack and GitHub, or one for mock mode when there are no settings. */
+// Creates a sender for Slack and GitHub, or one for mock mode when there are no settings.
 export function createSender(settings?: SenderSettings): Sender {
   if (!settings) {
     return {

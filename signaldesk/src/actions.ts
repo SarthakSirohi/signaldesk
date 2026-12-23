@@ -6,16 +6,14 @@ import type { Sender } from "./senders.js";
 
 export interface SendingResult {
   incident: WithId<Incident>;
-  /** How many times sending has been tried, including this one. */
+  // How many times sending has been tried, including this one.
   tries: number;
   outcome: "sent" | "will retry" | "failed";
   error?: string;
 }
 
-/**
- * Sends the unsent actions of one ACTION_PENDING incident. Returns null when none is due.
- * A crash between sending and marking an action repeats it (ADR 0005).
- */
+// Sends the unsent actions of one ACTION_PENDING incident. Returns null when none is due.
+// A crash between sending and marking an action repeats it (ADR 0005).
 export async function sendNextActions(
   db: Db,
   sender: Sender,
@@ -56,10 +54,8 @@ export async function sendNextActions(
   return { incident, tries, outcome: claimableAt ? "will retry" : "failed", error: lastError };
 }
 
-/**
- * Tells reviewers about one NEEDS_REVIEW incident. Returns null when no notice is due.
- * Never changes the status, so the incident can be reviewed whatever happens here.
- */
+// Tells reviewers about one NEEDS_REVIEW incident. Returns null when no notice is due.
+// Never changes the status, so the incident can be reviewed whatever happens here.
 export async function sendNextReviewNotice(
   db: Db,
   sender: Sender,

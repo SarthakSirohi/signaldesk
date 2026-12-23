@@ -14,11 +14,9 @@ interface ComparableText {
   embedding: number[];
 }
 
-/**
- * Selects the tickets for the knowledge base. It skips evaluation items, near copies of them, and
- * tickets that share most of their words with one already selected. The same tickets always give
- * the same result.
- */
+// Selects the tickets for the knowledge base. It skips evaluation items, near copies of them, and
+// tickets that share most of their words with one already selected. The same tickets always give
+// the same result.
 export async function selectSeedEntries(
   tickets: DatasetTicket[],
   items: EvaluationItem[],
@@ -54,7 +52,7 @@ interface Copy {
   item: string;
 }
 
-/** Finds knowledge base entries that are exact or near copies of an evaluation item. */
+// Finds knowledge base entries that are exact or near copies of an evaluation item.
 export async function findNearCopies(
   entries: Pick<KnowledgeEntry, "_id" | "text" | "embedding">[],
   items: EvaluationItem[],

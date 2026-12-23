@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { chooseThreshold } from "../src/evaluation/threshold.js";
 
-/** Items with the same final confidence, of which some are correct. */
+// Items with the same final confidence, of which some are correct.
 const items = (finalConfidence: number, correct: number, wrong: number) => [
   ...Array(correct).fill({ finalConfidence, isCorrect: true }),
   ...Array(wrong).fill({ finalConfidence, isCorrect: false }),

@@ -2,12 +2,10 @@ import type { Db } from "mongodb";
 import { incidents } from "./database.js";
 import { type Embed, knowledgeBase } from "./knowledgeBase.js";
 
-/**
- * Adds one reviewed incident to the knowledge base, so that it can help later classifications.
- * Returns the entry's ID, or null when every review has been added. Needs no claim: after a crash,
- * or with a second worker, the same entry is written again. A worker that stalls for so long that
- * the incident is reviewed again meanwhile could restore the older labels, which we accept.
- */
+// Adds one reviewed incident to the knowledge base, so that it can help later classifications.
+// Returns the entry's ID, or null when every review has been added. Needs no claim: after a crash,
+// or with a second worker, the same entry is written again. A worker that stalls for so long that
+// the incident is reviewed again meanwhile could restore the older labels, which we accept.
 export async function addNextReviewEntry(db: Db, embed: Embed): Promise<string | null> {
   const incident = await incidents(db).findOne(
     { "review.isInKnowledgeBase": false },

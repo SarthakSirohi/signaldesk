@@ -17,7 +17,7 @@ const RULES: readonly Rule[] = [
   { category: "feature_request", priorities: ["P1", "P2", "P3"], actions: ["github_issue"] },
 ];
 
-/** Every action that a matching rule calls for, once each. Often there is none. */
+// Every action that a matching rule calls for, once each. Often there is none.
 export function actionsFor(
   { category, priority }: Pick<Classification, "category" | "priority">,
   rules = RULES,

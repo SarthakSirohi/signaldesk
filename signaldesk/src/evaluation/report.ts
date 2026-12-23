@@ -4,7 +4,7 @@ export function percent(share: number): string {
   return `${(share * 100).toFixed(1)}%`;
 }
 
-/** Shows what the results depend on. All methods of a run share the same setup. */
+// Shows what the results depend on. All methods of a run share the same setup.
 export function showSetup(finished: SavedResults[]): void {
   const knowledge = finished.find(({ run }) => run.knowledge)?.run.knowledge;
   const run = finished[0]?.run;

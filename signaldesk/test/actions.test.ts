@@ -19,7 +19,7 @@ const at = (seconds: number) => () => later(seconds);
 const LOCK_SECONDS = 5 * 60;
 const LOCK_EXPIRED = "No result was saved before the lock expired";
 
-/** Processes one new incident at the start, with this classification. */
+// Processes one new incident at the start, with this classification.
 async function processOne(
   result: Pick<Classification, "category" | "priority">,
   needsReview = false,
@@ -35,7 +35,7 @@ async function processOne(
   await processNextIncident(db, triage, at(0));
 }
 
-/** A sender that remembers what it sent, and fails for the services that are down. */
+// A sender that remembers what it sent, and fails for the services that are down.
 function fakeSender(...down: Message["to"][]) {
   const sent: Message[] = [];
   const sender: Sender = {
@@ -273,7 +273,7 @@ describe("an incident that needs review", () => {
   });
 });
 
-/** Leaves a claim behind the way a crash does: the sender never answers, so nothing is saved. */
+// Leaves a claim behind the way a crash does: the sender never answers, so nothing is saved.
 async function crashWhile(work: (sender: Sender) => Promise<unknown>): Promise<void> {
   await new Promise<void>((claimed) => {
     void work({

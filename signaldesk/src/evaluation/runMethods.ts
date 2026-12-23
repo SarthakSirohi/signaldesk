@@ -27,17 +27,17 @@ import { findNearCopies } from "./seedEntries.js";
 
 export interface Method {
   name: string;
-  /** Where its results are saved, in the results folder. */
+  // Where its results are saved, in the results folder.
   file: string;
-  /** Absent for a method without examples. */
+  // Absent for a method without examples.
   search?: SearchType;
 }
 
 export interface FinishedRun {
-  /** The items that were evaluated: the whole split, unless there was a limit. */
+  // The items that were evaluated: the whole split, unless there was a limit.
   items: EvaluationItem[];
   splitSize: number;
-  /** One for each method, in the same order. */
+  // One for each method, in the same order.
   finished: SavedResults[];
 }
 
@@ -48,10 +48,8 @@ const config = {
   ollamaModel: process.env.OLLAMA_MODEL ?? "qwen3:4b-instruct",
 };
 
-/**
- * Classifies the items of one split with each method, or only the first ones when there is a limit.
- * Continues an interrupted run. Stops when the results could not be trusted.
- */
+// Classifies the items of one split with each method, or only the first ones when there is a limit.
+// Continues an interrupted run. Stops when the results could not be trusted.
 export async function runMethods(
   split: EvaluationItem["split"],
   methods: Method[],
@@ -127,7 +125,6 @@ async function runMethod(
   await evaluateItems(items, saved, steps);
 }
 
-/** Reads the seed entries, with a hash of their contents. */
 async function readSeedEntries(db: Db) {
   const entries = await knowledgeBase(db)
     .find({ origin: "seed" })
@@ -139,7 +136,7 @@ async function readSeedEntries(db: Db) {
   return { entries, seedEntries: entries.length, hash: hash(entries) };
 }
 
-/** Stops the evaluation when the seed entries hold copies of evaluation items. */
+// Stops the evaluation when the seed entries hold copies of evaluation items.
 async function checkForCopies(
   entries: KnowledgeEntry[],
   evaluationItems: EvaluationItem[],
@@ -155,7 +152,7 @@ async function checkForCopies(
   }
 }
 
-/** Changes with the model, the prompt and, for a RAG method, the search settings. */
+// Changes with the model, the prompt and, for a RAG method, the search settings.
 function hashRequest(modelDigest: string, search?: SearchType): string {
   // Long enough to be shortened, so that a new length limit changes the hash too.
   const text = "x".repeat(100_000);

@@ -103,7 +103,6 @@ app.get("/stats", async (_req, res) => {
   res.json(await getStats(mongo.db()));
 });
 
-/** Names every problem in one line. */
 function problemsOf(error: z.ZodError, whole: string): string {
   return error.issues
     .map(({ path, message }) => `${path.join(".") || whole} ${message}`)

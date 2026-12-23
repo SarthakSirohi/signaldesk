@@ -4,7 +4,7 @@ import type { Check } from "./health.js";
 import { checkKafka } from "./kafka.js";
 import { checkOllama } from "./ollama.js";
 
-/** The checks shared by the API and the worker. */
+// The checks shared by the API and the worker.
 export function dependencyChecks(
   config: Config,
   mongo: MongoClient,

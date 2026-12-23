@@ -3,17 +3,17 @@ import { CATEGORIES, type Category } from "./classifier.js";
 import { type Incident, INCIDENT_STATUSES, incidents } from "./database.js";
 
 interface Comparison {
-  /** Error logs and tickets that arrived. */
+  // Error logs and tickets that arrived.
   signals: number;
   incidents: number;
 }
 
 export interface Stats extends Comparison {
   errorLogs: Comparison;
-  /** Never grouped, so there are always as many incidents as signals. */
+  // Never grouped, so there are always as many incidents as signals.
   tickets: Comparison;
   byStatus: Record<Incident["status"], number>;
-  /** By the review's category, or else the classification's. */
+  // By the review's category, or else the classification's.
   byCategory: Record<Category | "unclassified", number>;
 }
 
@@ -21,7 +21,7 @@ interface Group extends Comparison {
   _id: { isTicket: boolean; status: Incident["status"]; category: Category | "unclassified" };
 }
 
-/** Summarises every incident, whether it is open or closed. */
+// Summarises every incident, whether it is open or closed.
 export async function getStats(db: Db): Promise<Stats> {
   const groups = await incidents(db)
     .aggregate<Group>([

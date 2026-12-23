@@ -3,21 +3,21 @@ export const MIN_ACCEPTED = 10;
 
 export interface AssessedItem {
   finalConfidence: number;
-  /** Whether the LLM gave the item's category. */
+  // Whether the LLM gave the item's category.
   isCorrect: boolean;
 }
 
 export interface ThresholdOption {
   threshold: number;
-  /** How many items are at or above the threshold, and so need no review. */
+  // How many items are at or above the threshold, and so need no review.
   accepted: number;
-  /** How many of the accepted items are correct. */
+  // How many of the accepted items are correct.
   correct: number;
-  /** Whether at least 85% of the accepted items are correct. */
+  // Whether at least 85% of the accepted items are correct.
   meetsTarget: boolean;
 }
 
-/** What each possible threshold would accept, lowest first. Only the values that occur can matter. */
+// What each possible threshold would accept, lowest first. Only the values that occur can matter.
 export function listThresholds(items: AssessedItem[]): ThresholdOption[] {
   const values = [...new Set(items.map(({ finalConfidence }) => finalConfidence))];
 
@@ -35,10 +35,8 @@ export function listThresholds(items: AssessedItem[]): ThresholdOption[] {
     });
 }
 
-/**
- * Chooses the lowest threshold that accepts at least 10 items, of which at least 85% are correct.
- * When there is none, chooses the most accurate one that accepts at least 10.
- */
+// Chooses the lowest threshold that accepts at least 10 items, of which at least 85% are correct.
+// When there is none, chooses the most accurate one that accepts at least 10.
 export function chooseThreshold(items: AssessedItem[]): ThresholdOption {
   const candidates = listThresholds(items).filter(({ accepted }) => accepted >= MIN_ACCEPTED);
   const accuracyOf = ({ correct, accepted }: ThresholdOption) => correct / accepted;

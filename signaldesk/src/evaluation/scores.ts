@@ -5,22 +5,19 @@ import type { ItemResult } from "./results.js";
 
 export interface Scores {
   failed: number;
-  /** The share of items given the right category. A failed item counts as wrong. */
+  // The share of items given the right category. A failed item counts as wrong.
   accuracy: number;
-  /** The plain average of each category's F1, so that every category counts equally. */
+  // The plain average of each category's F1, so that every category counts equally.
   macroF1: number;
   priorityAccuracy: number;
-  /** Over the items that did not fail. Undefined when all of them failed. */
+  // Over the items that did not fail. Undefined when all of them failed.
   averageLatencyMs: number | undefined;
-  /**
-   * For each item, the number of its 5 examples that have the item's category, divided by 5. Then
-   * the average over all items. Every category has more than 5 entries, so 5 out of 5 is always
-   * possible. This is the same as precision@5. Undefined for a method without examples.
-   */
+  // For each item, the number of its 5 examples that have the item's category, divided by 5. Then
+  // the average over all items. Every category has more than 5 entries, so 5 out of 5 is always
+  // possible. This is the same as precision@5. Undefined for a method without examples.
   recallAt5: number | undefined;
 }
 
-/** Compares each item's result with its labels. */
 export function calculateScores(items: EvaluationItem[], results: ItemResult[]): Scores {
   const scored = items.map(({ id, category, priority }) => {
     const result = results.find((candidate) => candidate.id === id);

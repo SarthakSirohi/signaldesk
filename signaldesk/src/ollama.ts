@@ -14,10 +14,8 @@ const loadedModelsSchema = z.object({
   models: z.array(z.object({ name: z.string(), size: z.number(), size_vram: z.number() })),
 });
 
-/**
- * Rejects when Ollama can't be reached or doesn't have the configured model. Otherwise returns the
- * model's digest, which identifies its exact version.
- */
+// Rejects when Ollama can't be reached or doesn't have the configured model. Otherwise returns the
+// model's digest, which identifies its exact version.
 export async function checkOllama(config: OllamaConfig): Promise<string> {
   const { models } = modelListSchema.parse(await callOllama(config, "/api/tags", INFO_TIMEOUT_MS));
 
@@ -30,10 +28,10 @@ export async function checkOllama(config: OllamaConfig): Promise<string> {
   return model.digest;
 }
 
-/** The LLM answered, but not with what was asked. Any other error means that it did not answer. */
+// The LLM answered, but not with what was asked. Any other error means that it did not answer.
 export class InvalidReplyError extends Error {}
 
-/** Everything that shapes the LLM's answer. The schema also validates it, in parseReply. */
+// Everything that shapes the LLM's answer. The schema also validates it, in parseReply.
 export function createChatRequest(
   config: OllamaConfig,
   schema: z.ZodType,
@@ -52,7 +50,6 @@ export function createChatRequest(
   };
 }
 
-/** Sends a chat request and returns the text of the reply. */
 export async function askLlm(
   config: OllamaConfig,
   chatRequest: ReturnType<typeof createChatRequest>,
@@ -62,7 +59,7 @@ export async function askLlm(
   return chatReplySchema.parse(reply).message.content;
 }
 
-/** Validates the text of an LLM reply, or throws an error that names every problem. */
+// Validates the text of an LLM reply, or throws an error that names every problem.
 export function parseReply<Schema extends z.ZodType>(
   schema: Schema,
   content: string,
@@ -82,7 +79,7 @@ export function parseReply<Schema extends z.ZodType>(
   return result.data;
 }
 
-/** The memory used by the loaded model, or undefined when it isn't loaded. */
+// The memory used by the loaded model, or undefined when it isn't loaded.
 export async function getModelMemory(
   config: OllamaConfig,
 ): Promise<{ totalBytes: number; gpuBytes: number } | undefined> {

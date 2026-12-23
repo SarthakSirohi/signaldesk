@@ -3,17 +3,16 @@ import { z } from "zod";
 import type { Category, Priority } from "../classifier.js";
 
 export interface DatasetTicket {
-  /** The ticket's row in the dataset file, such as ticket-123. */
+  // The ticket's row in the dataset file, such as ticket-123.
   id: string;
   subject: string;
   body: string;
-  /** Mapped from the dataset's own labels. Absent when they don't clearly fit a category. */
+  // Mapped from the dataset's own labels. Absent when they don't clearly fit a category.
   category?: Category;
-  /** Mapped from the dataset's own priority. */
   priority: Priority;
 }
 
-/** The ticket's text as its incident would have it. */
+// The ticket's text as its incident would have it.
 export function textOf({ subject, body }: DatasetTicket): string {
   return `${subject}\n\n${body}`;
 }
@@ -38,7 +37,7 @@ type Row = z.output<typeof rowSchema>;
 
 const PRIORITY_MAPPING = { high: "P1", medium: "P2", low: "P3" } as const;
 
-/** Reads the dataset's English tickets. Those without a subject are skipped, as our API would. */
+// Reads the dataset's English tickets. Those without a subject are skipped, as our API would.
 export function readTickets(csv: string): DatasetTicket[] {
   const rows = z.array(rowSchema).parse(parse(csv, { columns: true, bom: true }));
 
@@ -55,7 +54,7 @@ export function readTickets(csv: string): DatasetTicket[] {
     .map(({ language: _language, ...ticket }) => ticket);
 }
 
-/** The mapping approved by the maintainer in issue #6. The first match wins. */
+// The mapping approved by the maintainer in issue #6. The first match wins.
 function mapCategory(row: Row): Category | undefined {
   const { queue, type } = row;
   const tags = [
@@ -80,7 +79,7 @@ function mapCategory(row: Row): Category | undefined {
   return undefined;
 }
 
-/** The dataset writes some line breaks as "\n" or "<br>". */
+// The dataset writes some line breaks as "\n" or "<br>".
 function cleanText(text: string): string {
   return text.replaceAll("\\n", "\n").replace(/<br\s*\/?>/gi, "\n").trim();
 }
