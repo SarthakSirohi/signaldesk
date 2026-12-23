@@ -1,0 +1,54 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  signaldesk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: signaldesk
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: signaldesk/package-lock.json
+      # The tests need vector and keyword search, so they use the same database as the app.
+      - run: docker compose up -d --wait signaldesk-mongodb
+      - run: npm ci
+        env:
+          # The tests never load the embedding model, so skip the large download for NVIDIA cards.
+          ONNXRUNTIME_NODE_INSTALL: skip
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mongodb:
+        image: mongo:8
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok'"
+          --health-interval 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test

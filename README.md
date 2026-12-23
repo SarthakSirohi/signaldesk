@@ -1,5 +1,7 @@
 # SignalDesk
 
+[![Tests](https://github.com/SarthakSirohi/signaldesk/actions/workflows/test.yml/badge.svg)](https://github.com/SarthakSirohi/signaldesk/actions/workflows/test.yml)
+
 SignalDesk turns error logs and support tickets into incidents, and triages each one with an LLM that runs on your own computer. It acts on the results it is sure about, in Slack or as a GitHub Issue, and asks a person about the rest. Each review becomes an example for later incidents.
 
 It is built on top of my [distributed logging pipeline](https://github.com/SarthakSirohi/Distributed-Log-Ingestion-Pipeline), which is included here and [described below](#the-logging-pipeline). Everything runs locally and free of charge.
@@ -281,3 +283,7 @@ More about the pipeline: [architecture](documentation/ARCHITECTURE.md), [API ref
 - **SignalDesk:** TypeScript, Node.js, Express, Zod, KafkaJS, MongoDB Atlas Local (vector and keyword search), Ollama, Transformers.js, Vitest
 - **Pipeline:** Node.js, Express, KafkaJS, MongoDB with Mongoose, Mocha, k6
 - **Both:** Apache Kafka, Docker Compose
+
+## License
+
+The code is under the [ISC License](LICENSE). The dataset is not part of this repository and has [its own license](#dataset-and-credit).
