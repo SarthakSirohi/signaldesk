@@ -12,8 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "dataset:download": "tsx src/evaluation/downloadDataset.ts",
-    "dataset:counts": "tsx src/evaluation/showMapping.ts",
-    "labelling:prepare": "tsx src/evaluation/prepareLabelling.ts"
+    "dataset:counts": "tsx src/evaluation/showMapping.ts"
   },
   "dependencies": {
     "csv-parse": "^7.0.3",

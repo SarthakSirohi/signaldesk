@@ -7,4 +7,4 @@ We use the English rows of [Tobi-Bueck/customer-support-tickets](https://hugging
 - The tickets appear to be synthetic, so results may not carry over to real tickets.
 - `auth` is thinly covered: only 150 of 16,338 English rows are tagged `Login`.
 - There is no equivalent of P0. High, medium and low map to P1, P2 and P3, and P0 examples come only from synthetic error logs.
-- Some labels are noisy, which is why evaluation uses hand labels.
+- Some labels are noisy, which limits how far the evaluation can be trusted (ADR 0008).

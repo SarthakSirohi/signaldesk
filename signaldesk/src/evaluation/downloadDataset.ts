@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
-import { checkDataset, createFile, DATASET_FILE, readDataset } from "./files.js";
+import { writeFile } from "node:fs/promises";
+import { checkDataset, DATASET_FILE, readDataset } from "./files.js";
 
 // Downloads the ticket dataset (CC BY-NC 4.0, credited in data/README.md).
 // Run it with: npm run dataset:download
@@ -18,6 +19,6 @@ if (existsSync(DATASET_FILE)) {
 
   const content = Buffer.from(await response.arrayBuffer());
   checkDataset(content);
-  await createFile(DATASET_FILE, content);
+  await writeFile(DATASET_FILE, content);
   console.log(`Downloaded ${(content.length / 1e6).toFixed(0)} MB to ${DATASET_FILE}`);
 }

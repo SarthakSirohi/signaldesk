@@ -1,16 +1,17 @@
-export interface ErrorTemplate {
+import { createHash } from "node:crypto";
+import type { ErrorLog } from "../grouping.js";
+
+interface ErrorTemplate {
   machine: string;
-  /** May contain {number}, {ip} and {id}, which are filled in when the items are selected. */
+  /** May contain {number}, {ip} and {id}, which are filled in by createSyntheticErrors. */
   text: string;
 }
 
 /**
- * Error templates reserved for the 150 hand-labelled items. Never use them, or close copies of
- * them, for the knowledge base: the answers would then be searchable (ADR 0007).
- *
- * Each template gives one item.
+ * Realistic errors for trying out the LLM on error logs. They have no labels, so there is no right
+ * answer to score them against, and they are not evaluation items (ADR 0008).
  */
-export const LABELLING_ERROR_TEMPLATES: ErrorTemplate[] = [
+const ERROR_TEMPLATES: ErrorTemplate[] = [
   { machine: "checkout-api-1", text: "Card charge for order {number} declined by processor: insufficient_funds" },
   { machine: "gateway-1", text: "All 3 upstream servers for /api/checkout are unhealthy, returning 503 to every request" },
   { machine: "auth-api-2", text: "LDAP bind failed for service account svc-login: invalid credentials" },
@@ -57,3 +58,17 @@ export const LABELLING_ERROR_TEMPLATES: ErrorTemplate[] = [
   { machine: "partners-api-1", text: "API key ending in 7f3c used by partner {number} was revoked yesterday" },
   { machine: "licences-1", text: "Licence server reports {number} seats in use, 0 seats left" },
 ];
+
+/** Creates one error log from each template. The result is the same every time. */
+export function createSyntheticErrors(): ErrorLog[] {
+  return ERROR_TEMPLATES.map(({ machine, text }) => ({ machine, text: fillIn(text) }));
+}
+
+/** Replaces the placeholders with realistic details that depend only on the template. */
+function fillIn(template: string): string {
+  const bytes = createHash("sha256").update(template).digest();
+  return template
+    .replaceAll("{number}", String(1000 + (bytes.readUInt16BE(0) % 9000)))
+    .replaceAll("{ip}", `10.0.${bytes[2]}.${bytes[3]}`)
+    .replaceAll("{id}", bytes.toString("hex", 4, 10));
+}

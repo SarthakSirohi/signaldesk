@@ -1,12 +1,10 @@
 import { createHash } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
-const inDataFolder = (name: string) =>
-  fileURLToPath(new URL(`../../data/${name}`, import.meta.url));
-
-export const DATASET_FILE = inDataFolder("customer-support-tickets.csv");
-export const LABELLING_FILE = inDataFolder("labelling.csv");
+export const DATASET_FILE = fileURLToPath(
+  new URL("../../data/customer-support-tickets.csv", import.meta.url),
+);
 
 const DATASET_SHA256 = "f187c090e59581c2bbf3aa1377c8db4dd647464ecf2ae51bf8966e42e0ed6bc0";
 
@@ -23,16 +21,5 @@ export async function readDataset(): Promise<string> {
 export function checkDataset(content: Buffer): void {
   if (createHash("sha256").update(content).digest("hex") !== DATASET_SHA256) {
     throw new Error("The dataset is not the expected version; delete it and download it again");
-  }
-}
-
-/** Writes a new file. Returns false, and changes nothing, when it already exists. */
-export async function createFile(path: string, content: string | Buffer): Promise<boolean> {
-  try {
-    await writeFile(path, content, { flag: "wx" });
-    return true;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
-    throw error;
   }
 }

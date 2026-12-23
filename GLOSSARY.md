@@ -111,11 +111,11 @@ A knowledge base entry created by a review.
 _Avoid_: Learned entry
 
 **Test item**:
-One of the 100 hand-labelled items used only for the final comparison.
+One of the 70 dataset tickets used only for the final comparison, scored against the dataset's own labels.
 _Avoid_: Sample, example
 
 **Threshold item**:
-One of the 50 hand-labelled items used only to choose the threshold.
+One of the 35 dataset tickets used only to choose the threshold.
 _Avoid_: Validation sample, example
 
 **Error template**:
