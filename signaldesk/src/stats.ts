@@ -3,11 +3,11 @@ import { CATEGORIES, type Category } from "./classifier.js";
 import { type Incident, INCIDENT_STATUSES, incidents } from "./database.js";
 
 interface Comparison {
+  /** Error logs and tickets that arrived. */
   signals: number;
   incidents: number;
 }
 
-/** Counts of incidents, except for the signals. */
 export interface Stats extends Comparison {
   errorLogs: Comparison;
   /** Never grouped, so there are always as many incidents as signals. */
@@ -40,7 +40,7 @@ export async function getStats(db: Db): Promise<Stats> {
     ])
     .toArray();
 
-  const compare = (isIncluded: (group: Group) => boolean): Comparison => {
+  const totalsOf = (isIncluded: (group: Group) => boolean): Comparison => {
     const included = groups.filter(isIncluded);
     return {
       signals: included.reduce((sum, { signals }) => sum + signals, 0),
@@ -49,13 +49,13 @@ export async function getStats(db: Db): Promise<Stats> {
   };
   const countEach = <Name extends string>(names: readonly Name[], nameOf: (group: Group) => string) =>
     Object.fromEntries(
-      names.map((name) => [name, compare((group) => nameOf(group) === name).incidents]),
+      names.map((name) => [name, totalsOf((group) => nameOf(group) === name).incidents]),
     ) as Record<Name, number>;
 
   return {
-    ...compare(() => true),
-    errorLogs: compare(({ _id }) => !_id.isTicket),
-    tickets: compare(({ _id }) => _id.isTicket),
+    ...totalsOf(() => true),
+    errorLogs: totalsOf(({ _id }) => !_id.isTicket),
+    tickets: totalsOf(({ _id }) => _id.isTicket),
     byStatus: countEach(INCIDENT_STATUSES, ({ _id }) => _id.status),
     byCategory: countEach([...CATEGORIES, "unclassified"], ({ _id }) => _id.category),
   };

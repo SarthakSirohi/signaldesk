@@ -1,14 +1,14 @@
 import { createHash } from "node:crypto";
 import type { ErrorLog } from "../grouping.js";
 
-export interface ErrorTemplate {
+interface ErrorTemplate {
   machine: string;
   /** May contain {number}, {ip} and {id}, which fillIn replaces. */
   text: string;
 }
 
 /**
- * Realistic errors for trying out the LLM on error logs. They have no labels, so there is no right
+ * Realistic errors for trying out the LLM on error logs and for measuring what grouping saves. They have no labels, so there is no right
  * answer to score them against, and they are not evaluation items (ADR 0008).
  */
 export const ERROR_TEMPLATES: ErrorTemplate[] = [

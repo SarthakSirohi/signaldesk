@@ -1,14 +1,14 @@
 # SignalDesk
 
-SignalDesk turns error logs and support tickets into incidents, and triages each one with an LLM that runs on your own computer. It acts on the results it is sure about, in Slack or as a GitHub Issue, and asks a person about the rest. Every review helps it classify later incidents.
+SignalDesk turns error logs and support tickets into incidents, and triages each one with an LLM that runs on your own computer. It acts on the results it is sure about, in Slack or as a GitHub Issue, and asks a person about the rest. Each review becomes an example for later incidents.
 
 It is built on top of my [distributed logging pipeline](https://github.com/SarthakSirohi/Distributed-Log-Ingestion-Pipeline), which is included here and [described below](#the-logging-pipeline). Everything runs locally and free of charge.
 
 **In short:**
 
-- **Similar past examples helped the LLM.** It gave 90.0% of 70 test tickets the right category, against 77.1% without examples.
+- **Similar past examples helped the LLM.** Its category matched the dataset's label on 90.0% of 70 test tickets, against 77.1% without examples.
 - **Grouping repeated errors saved 47.4% of the LLM calls** on a generated hour of error logs.
-- **Finding the right priority is still weak**, at 47.1%.
+- **Two parts are still weak:** the priority matched only 47.1% of the time, and the check that sends uncertain tickets to a person missed most of the wrong answers.
 
 The [results](#results) say what these numbers do and don't show.
 
@@ -38,10 +38,10 @@ flowchart TD
 ```
 
 1. **Group.** Repeats of an error on one machine become one incident, even when IDs, numbers, IPs or timestamps differ. After 5 quiet minutes, the same error starts a new incident. Every ticket gets its own.
-2. **Find examples.** Vector search finds similar meanings and keyword search finds exact terms. Reciprocal Rank Fusion merges both into 5 labelled examples.
+2. **Find examples.** Vector search finds similar meanings and keyword search finds exact terms. Reciprocal Rank Fusion merges both rankings into 5 labelled examples. Showing the LLM such examples is called retrieval-augmented generation (RAG).
 3. **Classify.** The LLM gives a category, a priority and a reason. Its reply must match a fixed schema, or the incident is tried again.
-4. **Decide.** The final confidence is the average of the LLM's own rating and the share of examples that have the same category. Below the threshold, a person must review the incident.
-5. **Act.** A [short table of rules](signaldesk/src/rules.ts) chooses a Slack message, a GitHub Issue, both or neither. By default these are only recorded, not sent.
+4. **Decide.** The final confidence is the average of the LLM's own rating and the share of examples that have the same category. Below the threshold, a person must review the incident, and a Slack message tells the reviewers.
+5. **Act.** A [short table of rules](signaldesk/src/rules.ts) chooses a Slack message, a GitHub Issue, both or neither. By default, SignalDesk runs in mock mode: messages are only recorded, not sent.
 
 The [glossary](GLOSSARY.md) defines the terms used here and in the code.
 
@@ -50,7 +50,7 @@ The [glossary](GLOSSARY.md) defines the terms used here and in the code.
 You need:
 
 - [Docker](https://docs.docker.com/get-docker/) with Compose, and about 8 GB of memory for it
-- [Node.js](https://nodejs.org) 22 or later, for the scripts that prepare the examples
+- [Node.js](https://nodejs.org) 22.12 or later, for the scripts that prepare the examples. They don't run on Macs with an Intel processor, because the embedding library no longer supports those
 - [Ollama](https://ollama.com/download), running on your computer and not in Docker
 - free ports 3001, 3002, 8000, 8010 and 27018
 
@@ -70,7 +70,7 @@ cd signaldesk
 docker compose up -d --build
 ```
 
-**3. Fill the knowledge base.** Without examples, almost every incident would need review.
+**3. Fill the knowledge base.** Without examples, every incident would need review.
 
 ```bash
 cd signaldesk
@@ -85,11 +85,11 @@ npm run knowledge:load
 curl http://localhost:8010/health
 ```
 
-If Ollama is unavailable on Linux, let containers reach it by starting it with `OLLAMA_HOST=0.0.0.0`.
+If Ollama is unavailable on Linux, let containers reach it by starting it with `OLLAMA_HOST=0.0.0.0`. This also opens it to your network, so use a firewall.
 
 ## Try it
 
-Submit a ticket, then look at its incident. The first one takes longer, because the worker downloads the embedding model.
+Submit a ticket, then look at its incident. The first one may have to wait until the worker has downloaded its embedding model.
 
 ```bash
 curl http://localhost:8010/tickets -H "Content-Type: application/json" \
@@ -126,24 +126,26 @@ See what the worker does with `docker compose logs -f signaldesk-worker`.
 | `POST /tickets` | Submits a ticket with a `subject` and a `body`. Answers 202 with its ID |
 | `GET /incidents` | Lists incidents, such as `?status=NEEDS_REVIEW` |
 | `GET /incidents/:id` | Shows one incident with its classification, examples, actions and errors |
-| `POST /incidents/:id/review` | Approves with `{}`, or corrects the `category`, the `priority` or both. Answers 409 unless the incident is NEEDS_REVIEW or FAILED |
+| `POST /incidents/:id/review` | Approves with `{}`, or corrects the `category`, the `priority` or both. Answers 409 unless the incident is NEEDS_REVIEW or FAILED. One that was never classified needs both |
 | `GET /stats` | Counts incidents by status and category, and compares signals (error logs and tickets) with incidents |
 | `GET /health` | Shows whether MongoDB, Kafka and Ollama can be reached |
 
 ### Settings
 
-Copy `.env.example` to `.env` to change the LLM or the threshold, or to really send messages to Slack and GitHub. The file explains each setting.
+Copy `.env.example` to `.env` to change the LLM or the threshold, or to really send messages to Slack and GitHub. The file explains each setting. Then run `docker compose up -d` again. Another LLM must first be downloaded with `ollama pull`.
 
 ## Results
 
-All results come from saved runs on one computer:
+All results in this section come from saved runs on one computer:
 
 - **LLM:** `qwen3:4b-instruct` in Ollama, with `bge-small-en-v1.5` for embeddings
 - **Hardware:** AMD Ryzen 5 4600H, 15 GiB RAM, NVIDIA GeForce GTX 1650 with 4 GB
 
+The saved files are not in this repository, but you can [repeat the measurements](#repeating-the-measurements).
+
 ### Four ways to classify
 
-Each method classified the same 70 test tickets with the same LLM. The knowledge base held 645 other tickets, without near copies of the test tickets.
+Each method classified the same 70 test tickets with the same LLM. The knowledge base held 645 other tickets, and none of them nearly matched a test ticket.
 
 | Method | Accuracy | Macro-F1 | Priority accuracy | Recall@5 | Average latency |
 |---|---|---|---|---|---|
@@ -152,20 +154,23 @@ Each method classified the same 70 test tickets with the same LLM. The knowledge
 | Keyword RAG | 88.6% | 88.3% | 41.4% | 75.1% | 5.9 s |
 | **Hybrid RAG** (used) | 90.0% | 90.0% | 47.1% | 81.7% | 5.8 s |
 
-Accuracy and macro-F1 are about the category. Recall@5 is the share of the 5 examples that have the ticket's category.
+Accuracy is the share of tickets whose category matched the dataset's label. Macro-F1 also measures the category, but counts every category equally. Recall@5 is the share of the 5 examples that have the ticket's category.
 
 - **Examples helped.** Hybrid RAG got 10 tickets right that the LLM alone got wrong, and 1 the other way round. They cost about 2 seconds per ticket.
-- **Hybrid RAG is not proven to be the best.** The three RAG methods are one ticket apart, which 70 tickets can't separate.
+- **Hybrid RAG is not proven to be the best.** The three RAG methods are only one ticket apart on the category, and 70 tickets can't separate them.
+- **Priority is weak.** Hybrid RAG matched 33 of 70. Always answering P2 would match 28, and the LLM alone did worse than that.
 - **The LLM can't tell when it is wrong.** Without examples, it rated itself at least 0.95 sure on all 70 tickets, including the 16 that it got wrong. That is why the final confidence also uses the examples.
-- **"Right" means the dataset's own label**, and some of those labels are wrong.
+- **"Right" and "wrong" mean the dataset's own label**, and some of those labels are wrong.
 
 ### Choosing the threshold
 
-The threshold of 0.59 was chosen on 35 other tickets. It is the lowest one at which at least 85% of the accepted tickets had the right category (31 of 35, or 88.6%). It accepted all 35 of them, so expect only unusual incidents to need review. A threshold of 0.69 would have accepted 33, with 31 right.
+The threshold of 0.59 was chosen on 35 other tickets. The rule was set beforehand: take the lowest threshold at which at least 10 tickets are accepted without review and at least 85% of those have the right category. At 0.59, all 35 were accepted, and 31 of them (88.6%) were right.
+
+**So this threshold catches few mistakes.** On the 70 test tickets, it would have accepted 69, including 6 of the 7 with a wrong category. A higher threshold sends more incidents to a person and catches more mistakes. You can set one with `THRESHOLD` in `.env`. We did not pick a better one using the test tickets, because then they would no longer be a fair test.
 
 ### What grouping saves
 
-The LLM is called once per incident, so repeats of an error cost nothing. We replayed one hour of generated error logs through the real grouping code:
+The LLM is called once per incident, unless a call fails, so repeats of an error cost nothing. We replayed one hour of generated error logs through the real grouping and processing code, with a simulated clock. A stand-in for the LLM counted the calls, so this result does not depend on the LLM or the hardware:
 
 | | |
 |---|---|
@@ -180,7 +185,7 @@ The savings come from error logs. Every ticket gets its own incident, so groupin
 
 ### Repeating the measurements
 
-Run these in `signaldesk/`. They save their results in `signaldesk/data/results`. Load the knowledge base first.
+Run these in the inner `signaldesk/` folder, after [loading the knowledge base](#setup). Results are saved in its `data/results` folder.
 
 ```bash
 npm run evaluate   # the four methods, about half an hour
@@ -203,13 +208,15 @@ npm test           # the tests; they need the containers, but not Ollama
 
 ## Limitations
 
-- **The evaluation is small and synthetic.** It uses 70 tickets that appear to be generated. The examples come from the same dataset and share its habits, so examples may help less on real tickets.
-- **Error logs and P0 were not evaluated**, because the dataset has neither.
+- **The evaluation is small and synthetic.** It uses 70 tickets that appear to be generated. The examples come from the same dataset and share its habits, so they may help less on real tickets. Only tickets that clearly fit a category were used, so real ones may also be harder.
+- **Most wrong answers are not caught.** At the default threshold, a wrong category usually leads to an action without a review. See [choosing the threshold](#choosing-the-threshold).
+- **The benefit of reviews is not measured.** The evaluation leaves review entries out on purpose. In one live try, a review did change how a similar ticket was classified.
+- **Error logs and P0 were not evaluated**, because the dataset has neither. The knowledge base has no error logs either, so more of them may need review.
 - **Priority is often wrong**, so check it before relying on it to wake somebody up.
 - **It is slow.** Incidents are classified one at a time, at about 6 seconds each on the hardware above.
 - **Counts can be slightly too high**, because Kafka may deliver a message twice.
 - **Slack was only tested against a local stand-in.** Creating a real GitHub Issue was tested.
-- **There is no login.** Anyone who can reach the API can read and review incidents, so don't expose it to a network you don't trust.
+- **There is no login.** Anyone who can reach the API can read and review incidents, and Docker opens it to your whole network. Use it only on a network you trust.
 
 ## Dataset and credit
 
@@ -235,7 +242,7 @@ API client -> Express logging API -> MongoDB queries
 
 - **Asynchronous ingestion:** idempotent Kafka producers (`acks=all`) publish logs to a 3-partition topic, keyed by request ID.
 - **Request tracing:** an `X-Request-ID` correlation ID is passed between services and stored with every log.
-- **Validation and DLQ:** malformed or invalid events go to `logs.DLQ` with their source topic, partition, and offset.
+- **Validation and dead-letter queue (DLQ):** malformed or invalid events go to `logs.DLQ` with their source topic, partition, and offset.
 - **Query API:** filter by level, service, request ID, and time range, with case-insensitive text search and paginated results.
 
 | Service | URL |
@@ -257,7 +264,7 @@ npm test          # API integration tests; needs MongoDB at 127.0.0.1:27017 or M
 npm run loadtest  # k6 load test against the running stack
 ```
 
-In an earlier load test of the pipeline alone, k6 ramped up to 75 virtual users over 2m15s against `GET /current_time`. Each request publishes a log to Kafka and waits for the acknowledgement. The numbers will vary with hardware.
+In an earlier load test of the pipeline alone, k6 ramped up to 75 virtual users over 2m15s against `GET /current_time`. Each request publishes a log to Kafka and waits for the acknowledgement. Its hardware was not recorded, and the numbers will vary with it.
 
 | Metric | Result | Threshold |
 |---|---|---|
