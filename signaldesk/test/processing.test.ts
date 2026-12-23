@@ -142,6 +142,23 @@ describe("processNextIncident", () => {
     expect(await processNextIncident(db, succeeds, at(150))).not.toBeNull();
   });
 
+  it("gives the incident back without using up a try when the worker is stopped", async () => {
+    await groupErrorLog(db, diskFull, start);
+    const stopping = new AbortController();
+    const stoppedMidway: Classify = async () => {
+      stopping.abort();
+      throw new Error("The call was cancelled");
+    };
+
+    expect(await processNextIncident(db, stoppedMidway, at(0), stopping.signal)).toMatchObject({
+      outcome: "given back",
+    });
+
+    expect(await onlyIncident()).toMatchObject({ status: "NEW", tries: 0 });
+    expect(await onlyIncident()).not.toHaveProperty("lastError");
+    expect(await processNextIncident(db, succeeds, at(0))).toMatchObject({ outcome: "done" });
+  });
+
   it("marks an incident FAILED when the worker crashed on every try", async () => {
     await groupErrorLog(db, diskFull, start);
     // A claim with no result is what a crash leaves behind.

@@ -9,8 +9,11 @@ const MAX_TRIES = RETRY_DELAYS_MS.length + 1;
 
 export interface ProcessedIncident {
   incident: WithId<Incident>;
-  /** "lock lost" means that another worker took over, so this result was not saved. */
-  outcome: "done" | "will retry" | "failed" | "lock lost";
+  /**
+   * "lock lost" means that another worker took over, so this result was not saved.
+   * "given back" means that this worker is stopping, so the try does not count.
+   */
+  outcome: "done" | "will retry" | "failed" | "lock lost" | "given back";
   error?: string;
 }
 
@@ -19,6 +22,7 @@ export async function processNextIncident(
   db: Db,
   classify: Classify,
   getNow = () => new Date(),
+  stopping?: AbortSignal,
 ): Promise<ProcessedIncident | null> {
   const incident = await claimIncident(db, getNow());
   if (!incident) return null;
@@ -27,6 +31,7 @@ export async function processNextIncident(
   try {
     classification = await classify(incident.text);
   } catch (error) {
+    if (stopping?.aborted) return giveBack(db, incident, getNow());
     return recordFailure(db, incident, error, getNow());
   }
 
@@ -65,6 +70,19 @@ async function releaseExpiredClaims(db: Db, now: Date): Promise<void> {
     { ...expired, tries: { $lt: MAX_TRIES } },
     { $set: { status: "NEW", lastError } },
   );
+}
+
+/** Ends a claim as if it had not been made, so that stopping the worker never costs a try. */
+async function giveBack(
+  db: Db,
+  incident: WithId<Incident>,
+  now: Date,
+): Promise<ProcessedIncident> {
+  const saved = await finishClaim(db, incident, {
+    $set: { status: "NEW", claimableAt: now },
+    $inc: { tries: -1 },
+  });
+  return { incident, outcome: saved ? "given back" : "lock lost" };
 }
 
 async function recordFailure(

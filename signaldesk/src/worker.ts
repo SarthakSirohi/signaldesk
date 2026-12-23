@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { MongoClient } from "mongodb";
-import { fakeClassify } from "./classifier.js";
+import { createClassifier } from "./classifier.js";
 import { loadConfig } from "./config.js";
 import { dependencyChecks } from "./dependencies.js";
 import { closeQuietIncidents } from "./grouping.js";
@@ -16,6 +16,8 @@ const config = loadConfig(process.env);
 const mongo = new MongoClient(config.mongodbUri, { serverSelectionTimeoutMS: 5000 });
 const checks = dependencyChecks(config, mongo);
 const stopping = new AbortController();
+// Stopping cancels a call in progress, which can take up to 2 minutes.
+const classify = createClassifier(config, stopping.signal);
 
 process.once("SIGTERM", () => stopping.abort());
 
@@ -50,7 +52,12 @@ await mongo.close();
 async function processIncidents(): Promise<void> {
   while (!stopping.signal.aborted) {
     try {
-      const processed = await processNextIncident(mongo.db(), fakeClassify);
+      const processed = await processNextIncident(
+        mongo.db(),
+        classify,
+        () => new Date(),
+        stopping.signal,
+      );
       if (processed) {
         const { incident, outcome, error } = processed;
         const reason = error ? ` (${error})` : "";

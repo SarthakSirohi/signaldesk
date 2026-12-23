@@ -1,28 +1,18 @@
-import { z } from "zod";
-import { CATEGORIES, PRIORITIES } from "./classifier.js";
+import { createClassifier } from "./classifier.js";
 import { loadConfig } from "./config.js";
-import { askForJson, getModelMemory } from "./ollama.js";
+import { getModelMemory } from "./ollama.js";
 
 // Makes one real LLM call, then shows whether the model fits on the GPU.
 // Run it with: docker compose run --rm signaldesk-api node dist/checkModel.js
 const config = loadConfig(process.env);
 
-const answerSchema = z.object({
-  category: z.enum(CATEGORIES),
-  priority: z.enum(PRIORITIES),
-  reason: z.string(),
-});
-
 const startedAt = Date.now();
-const answer = await askForJson(
-  config,
-  answerSchema,
-  "Classify this support ticket. P0 is most urgent and P3 is least urgent.\n\n" +
-    "Subject: Charged twice\nBody: My card was charged twice for this month's invoice.",
+const classification = await createClassifier(config)(
+  "Charged twice\n\nMy card was charged twice for this month's invoice.",
 );
 console.log(`Model: ${config.ollamaModel}`);
 console.log(`Reply after ${((Date.now() - startedAt) / 1000).toFixed(1)} s, matches the schema:`);
-console.log(answer);
+console.log(classification);
 
 const memory = await getModelMemory(config);
 if (!memory) throw new Error("The model is no longer loaded, so its GPU use is unknown");

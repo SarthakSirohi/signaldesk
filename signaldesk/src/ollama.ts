@@ -28,18 +28,44 @@ export async function checkOllama(config: OllamaConfig): Promise<void> {
 export async function askForJson<Schema extends z.ZodType>(
   config: OllamaConfig,
   schema: Schema,
-  prompt: string,
+  instructions: string,
+  input: string,
+  signal?: AbortSignal,
 ): Promise<z.output<Schema>> {
-  const reply = await callOllama(config, "/api/chat", LLM_TIMEOUT_MS, {
+  const request = {
     model: config.ollamaModel,
-    messages: [{ role: "user", content: prompt }],
+    messages: [
+      { role: "system", content: instructions },
+      { role: "user", content: input },
+    ],
     format: z.toJSONSchema(schema),
     stream: false,
     think: false,
     options: { temperature: 0, num_ctx: CONTEXT_TOKENS },
-  });
+  };
+  const reply = await callOllama(config, "/api/chat", LLM_TIMEOUT_MS, request, signal);
 
-  return schema.parse(JSON.parse(chatReplySchema.parse(reply).message.content));
+  return parseReply(schema, chatReplySchema.parse(reply).message.content);
+}
+
+/** Validates the text of an LLM reply, or throws an error that names every problem. */
+export function parseReply<Schema extends z.ZodType>(
+  schema: Schema,
+  content: string,
+): z.output<Schema> {
+  let reply: unknown;
+  try {
+    reply = JSON.parse(content);
+  } catch {
+    throw new Error("The LLM's reply is not valid JSON");
+  }
+
+  const result = schema.safeParse(reply);
+  if (!result.success) {
+    const problems = result.error.issues.map(({ path, message }) => `${path.join(".")}: ${message}`);
+    throw new Error(`The LLM's reply is invalid: ${problems.join("; ")}`);
+  }
+  return result.data;
 }
 
 /** The memory used by the loaded model, or undefined when it isn't loaded. */
@@ -57,13 +83,15 @@ async function callOllama(
   path: string,
   timeoutMs: number,
   body?: object,
+  signal?: AbortSignal,
 ): Promise<unknown> {
+  const timeout = AbortSignal.timeout(timeoutMs);
   let response: Response;
   try {
     response = await fetch(new URL(path, config.ollamaUrl), {
       method: body ? "POST" : "GET",
       body: body && JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
     });
   } catch (error) {
     // fetch only says "fetch failed"; the useful reason is in its cause.
