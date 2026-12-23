@@ -29,6 +29,8 @@ describe("createTicketIncident", () => {
         count: 1,
         firstSeenAt: start,
         lastSeenAt: start,
+        tries: 0,
+        claimableAt: start,
       },
     ]);
   });

@@ -14,6 +14,7 @@ function incident(fields: Pick<Incident, "fingerprint" | "isOpen">): Incident {
     count: 1,
     firstSeenAt: now,
     lastSeenAt: now,
+    tries: 0,
   };
 }
 

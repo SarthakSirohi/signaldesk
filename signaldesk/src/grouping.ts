@@ -19,7 +19,14 @@ export async function groupErrorLog(db: Db, log: ErrorLog, now: Date): Promise<v
       {
         $inc: { count: 1 },
         $max: { lastSeenAt: now },
-        $setOnInsert: { status: "NEW", source: log.machine, text: log.text, firstSeenAt: now },
+        $setOnInsert: {
+          status: "NEW",
+          source: log.machine,
+          text: log.text,
+          firstSeenAt: now,
+          tries: 0,
+          claimableAt: now,
+        },
       },
       { upsert: true },
     );

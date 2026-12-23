@@ -1,4 +1,5 @@
 import { type Collection, type Db, MongoServerError } from "mongodb";
+import type { Classification } from "./classifier.js";
 import type { Ticket } from "./tickets.js";
 
 export const INCIDENT_STATUSES = [
@@ -24,6 +25,16 @@ export interface Incident {
   count: number;
   firstSeenAt: Date;
   lastSeenAt: Date;
+  /** How many times a worker has claimed it. Also identifies the latest claim. */
+  tries: number;
+  /**
+   * When a worker may claim it: at once, after a retry delay, or when the current lock expires.
+   * Absent once processing has finished.
+   */
+  claimableAt?: Date;
+  classification?: Classification;
+  /** Why the latest failed try failed. Kept after a later success. */
+  lastError?: string;
 }
 
 export function incidents(db: Db): Collection<Incident> {
@@ -42,4 +53,6 @@ export async function createIndexes(db: Db): Promise<void> {
     { fingerprint: 1 },
     { name: "one_open_incident", unique: true, partialFilterExpression: { isOpen: true } },
   );
+  // The worker looks for an incident to claim every second.
+  await incidents(db).createIndex({ status: 1, claimableAt: 1 }, { name: "claimable" });
 }

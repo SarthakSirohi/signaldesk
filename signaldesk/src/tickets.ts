@@ -31,6 +31,8 @@ export async function createTicketIncident(db: Db, ticket: Ticket, now: Date): P
           count: 1,
           firstSeenAt: now,
           lastSeenAt: now,
+          tries: 0,
+          claimableAt: now,
         },
       },
       { upsert: true },
