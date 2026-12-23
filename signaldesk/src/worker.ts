@@ -8,7 +8,7 @@ import { closeQuietIncidents } from "./grouping.js";
 import { getHealth } from "./health.js";
 import { startIntake } from "./intake.js";
 import { processNextIncident } from "./processing.js";
-import { createTriage } from "./triage.js";
+import { createTriage, type Triage } from "./triage.js";
 
 const HEALTH_INTERVAL_MS = 30_000;
 const CLAIM_INTERVAL_MS = 1000;
@@ -22,8 +22,6 @@ process.once("SIGTERM", () => stopping.abort());
 
 // A call can take up to 2 minutes, so stopping the worker cancels it.
 const classify = createClassifier(config, stopping.signal);
-const embed = await loadEmbedder(config.modelCacheDir);
-const triage = createTriage(mongo.db(), embed, classify);
 
 const intake = await startIntake(config.kafkaBroker, mongo.db());
 const processing = processIncidents();
@@ -54,8 +52,11 @@ await mongo.close();
 
 /** Processes incidents one at a time until the worker stops. */
 async function processIncidents(): Promise<void> {
+  let triage: Triage | undefined;
   while (!stopping.signal.aborted) {
     try {
+      // Loaded here, because the first download takes a while and must not hold up intake.
+      triage ??= createTriage(mongo.db(), await loadEmbedder(config.modelCacheDir), classify);
       const processed = await processNextIncident(
         mongo.db(),
         triage,
@@ -69,7 +70,8 @@ async function processIncidents(): Promise<void> {
         continue;
       }
     } catch (error) {
-      // Usually the database is down. A claimed incident can be claimed again when its lock expires.
+      // Usually the database is down, or the embedding model can't be downloaded. A claimed
+      // incident can be claimed again when its lock expires.
       console.error("Could not process incidents, will try again:", error);
     }
     await sleep(CLAIM_INTERVAL_MS, undefined, { signal: stopping.signal }).catch(() => {});

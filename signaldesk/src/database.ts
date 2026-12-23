@@ -34,7 +34,7 @@ export interface Incident {
    */
   claimableAt?: Date;
   classification?: Classification;
-  /** The examples that the LLM was shown, best first. */
+  /** In full, best first. The LLM was shown the start of each. */
   examples?: Example[];
   /** Why the latest failed try failed. Kept after a later success. */
   lastError?: string;

@@ -4,7 +4,7 @@ import { type Embed, type Example, findExamples } from "./knowledgeBase.js";
 
 export interface TriageResult {
   classification: Classification;
-  /** What the LLM was shown, best first. */
+  /** In full, best first. The LLM was shown the start of each. */
   examples: Example[];
 }
 

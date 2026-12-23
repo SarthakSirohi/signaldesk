@@ -9,8 +9,13 @@ If evaluation items or close copies are searchable, retrieval becomes a lookup a
 
 ## The near-copy rule
 
-Similarity is the number of different words that two texts share, divided by the number of different words in either (Jaccard similarity). Case and punctuation are ignored. A ticket is a near copy of an evaluation item when the similarity is above 45%.
+A ticket is a near copy of an evaluation item when either of these is true:
 
-We chose 45% by reading pairs around it. At 49%, `ticket-6629` and `ticket-9531` still report the same outage in other words, so the first cut-off of 60% would have leaked such tickets. The pairs we read between 40% and 47% were different tickets with similar phrases. The rule can't catch a ticket that was reworded with almost entirely different words.
+- **Words:** they share more than 40% of their words. This is the number of different words in both texts, divided by the number of different words in either (Jaccard similarity). Case and punctuation are ignored.
+- **Meaning:** the cosine similarity of their embeddings is above 0.90.
 
-The same rule keeps near copies of each other out of the knowledge base, so that one ticket can't fill several of the 5 examples. The evaluation items themselves were selected earlier with a cut-off of 60% between them.
+We chose both cut-offs by reading pairs around them. Counting words alone missed rewordings: `ticket-13629` and `ticket-23241` describe the same login problem with only 30% shared words, but their meaning is 0.945 alike. `ticket-10522` and `ticket-12259` are a reworded pair at 42% shared words. Just below 0.90, the pairs we read share a topic but are separate tickets.
+
+The dataset returns to the same few topics often, so the knowledge base still holds tickets that resemble evaluation items. This may make the RAG methods look better than they would on real tickets.
+
+The words rule also keeps tickets that repeat each other out of the knowledge base, so that one ticket can't fill several of the 5 examples. This leaves fewer than 120 entries for `auth`. The evaluation items themselves were selected earlier, with a cut-off of 60% shared words between them.

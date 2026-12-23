@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   createSearchIndexes,
+  EMBEDDING_DIMENSIONS,
   type Embed,
   findExamples,
   type KnowledgeEntry,
@@ -16,7 +17,7 @@ const db = useTestDatabase(`knowledge_${Date.now()}`);
 // Stands in for the embedding model: texts about the same topic get the same direction.
 const topics = [/charge|payment/i, /login|password/i, /crash/i];
 const embed: Embed = async (text) =>
-  Array.from({ length: 384 }, (_, index) => (topics[index]?.test(text) ? 1 : 0.01));
+  Array.from({ length: EMBEDDING_DIMENSIONS }, (_, index) => (topics[index]?.test(text) ? 1 : 0.01));
 
 const entry = async (id: string, text: string): Promise<KnowledgeEntry> => ({
   _id: id,

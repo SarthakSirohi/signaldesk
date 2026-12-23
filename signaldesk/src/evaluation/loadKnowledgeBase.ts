@@ -2,11 +2,11 @@ import { fileURLToPath } from "node:url";
 import { MongoClient } from "mongodb";
 import { CATEGORIES } from "../classifier.js";
 import { loadEmbedder } from "../embedder.js";
-import { createSearchIndexes, type KnowledgeEntry, knowledgeBase } from "../knowledgeBase.js";
-import { readTickets, textOf } from "./dataset.js";
+import { createSearchIndexes, knowledgeBase } from "../knowledgeBase.js";
+import { readTickets } from "./dataset.js";
 import { selectItems } from "./evaluationItems.js";
 import { readDataset } from "./files.js";
-import { findOverlaps, selectSeedTickets } from "./seedTickets.js";
+import { findNearCopies, selectSeedEntries } from "./seedEntries.js";
 
 // Fills the knowledge base with seed entries, replacing any earlier ones.
 // Run it with: npm run knowledge:load
@@ -16,41 +16,40 @@ const modelFolder = fileURLToPath(new URL("../../data/models", import.meta.url))
 
 const tickets = readTickets(await readDataset());
 const items = selectItems(tickets);
-const seedTickets = selectSeedTickets(tickets, items);
 
-console.log(`Creating embeddings for ${seedTickets.length} tickets...`);
+console.log("Selecting tickets and creating their embeddings, which takes a minute or two...");
 const embed = await loadEmbedder(modelFolder);
-const entries: KnowledgeEntry[] = [];
-for (const ticket of seedTickets) {
-  const text = textOf(ticket);
-  const { id, category, priority } = ticket;
-  entries.push({ _id: id, origin: "seed", text, category, priority, embedding: await embed(text) });
-}
+const entries = await selectSeedEntries(tickets, items, embed);
 
 const mongo = new MongoClient(mongodbUri, { serverSelectionTimeoutMS: 5000 });
 try {
   const collection = knowledgeBase(mongo.db());
   await createSearchIndexes(mongo.db());
-  await collection.deleteMany({ origin: "seed" });
-  await collection.insertMany(entries);
+  // Adds the new entries before removing old ones, so that the worker always finds some.
+  await collection.bulkWrite(
+    entries.map((entry) => ({
+      replaceOne: { filter: { _id: entry._id }, replacement: entry, upsert: true },
+    })),
+  );
+  await collection.deleteMany({ origin: "seed", _id: { $nin: entries.map(({ _id }) => _id) } });
 
   // Checks what is really stored, not what we meant to store.
-  const stored = await collection.find({ origin: "seed" }).toArray();
+  const stored = await collection.find().toArray();
+  const seedEntries = stored.filter(({ origin }) => origin === "seed");
   console.table(
     Object.fromEntries(
       [...CATEGORIES, undefined].map((category) => [
         category ?? "(total)",
-        { "seed entries": stored.filter((entry) => !category || entry.category === category).length },
+        {
+          "seed entries": seedEntries.filter((entry) => !category || entry.category === category)
+            .length,
+        },
       ]),
     ),
   );
 
-  const all = await collection.find().toArray();
-  const { exact, near } = findOverlaps(
-    all.map(({ _id, text }) => ({ id: _id, text })),
-    items,
-  );
-  console.log(`Compared ${all.length} entries with ${items.length} evaluation items:`);
+  const { exact, near } = await findNearCopies(stored, items, embed);
+  console.log(`Compared ${stored.length} entries with ${items.length} evaluation items:`);
   console.log(`  exact copies: ${exact.length}, near copies: ${near.length}`);
   if (exact.length + near.length > 0) {
     console.error("Evaluation items have leaked into the knowledge base:", [...exact, ...near]);

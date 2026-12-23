@@ -82,14 +82,14 @@ export async function createSearchIndexes(db: Db): Promise<void> {
 }
 
 async function areIndexesReady(db: Db): Promise<boolean> {
-  // The driver's type lacks this field.
   const indexes = await knowledgeBase(db).listSearchIndexes().toArray();
+  // The driver's type lacks the queryable field.
   return [VECTOR_INDEX, KEYWORD_INDEX].every((name) =>
     indexes.some((index) => index.name === name && "queryable" in index && index.queryable),
   );
 }
 
-/** Finds the 5 entries that are most relevant to a text by meaning and keywords together. */
+/** Finds up to 5 entries that are most relevant to a text by meaning and keywords together. */
 export async function findExamples(db: Db, embed: Embed, text: string): Promise<Example[]> {
   const rankings = await Promise.all([
     searchByMeaning(db, await embed(text)),

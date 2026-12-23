@@ -8,3 +8,9 @@ export function overlapOf(wordsOfA: Set<string>, wordsOfB: Set<string>): number 
   const shared = [...wordsOfA].filter((word) => wordsOfB.has(word)).length;
   return shared / (wordsOfA.size + wordsOfB.size - shared);
 }
+
+/** How alike two meanings are, from their embeddings: 1 is the same meaning (cosine similarity). */
+export function meaningOverlapOf(a: number[], b: number[]): number {
+  // Embeddings have length 1, so this sum is their cosine similarity.
+  return a.reduce((sum, value, index) => sum + value * (b[index] ?? 0), 0);
+}

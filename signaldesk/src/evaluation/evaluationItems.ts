@@ -18,7 +18,7 @@ export interface EvaluationItem {
   priority: Priority;
 }
 
-export type LabelledTicket = DatasetTicket & { category: Category };
+type LabelledTicket = DatasetTicket & { category: Category };
 
 /** Selects the 105 evaluation items. The same tickets always give the same items. */
 export function selectItems(tickets: DatasetTicket[]): EvaluationItem[] {
@@ -35,9 +35,7 @@ export function selectItems(tickets: DatasetTicket[]): EvaluationItem[] {
 function pickEvenly(tickets: DatasetTicket[]): LabelledTicket[] {
   const waiting = CATEGORIES.map((category) => ({
     category,
-    tickets: shuffle(
-      tickets.filter((ticket): ticket is LabelledTicket => ticket.category === category),
-    ),
+    tickets: shuffledTicketsOf(category, tickets),
   }));
   const picked: LabelledTicket[] = [];
 
@@ -61,8 +59,15 @@ function isNearCopy(a: DatasetTicket, b: DatasetTicket): boolean {
   return overlapOf(wordsOf(textOf(a)), wordsOf(textOf(b))) > NEAR_COPY_SHARE;
 }
 
+/** The tickets of one category, in an order that is always the same. */
+export function shuffledTicketsOf(category: Category, tickets: DatasetTicket[]): LabelledTicket[] {
+  return shuffle(
+    tickets.filter((ticket): ticket is LabelledTicket => ticket.category === category),
+  );
+}
+
 /** Mixes items in an order that looks random but depends only on their IDs. */
-export function shuffle<Item extends { id: string }>(items: Item[]): Item[] {
+function shuffle<Item extends { id: string }>(items: Item[]): Item[] {
   return items
     .map((item) => ({ item, position: hash(item.id) }))
     .sort((a, b) => (a.position < b.position ? -1 : 1))
