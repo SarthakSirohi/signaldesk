@@ -8,6 +8,7 @@ import { dependencyChecks } from "./dependencies.js";
 import { getHealth } from "./health.js";
 import { createTicketProducer, publishTicket } from "./kafka.js";
 import { reviewIncident, submittedReviewSchema } from "./review.js";
+import { getStats } from "./stats.js";
 import { submittedTicketSchema } from "./tickets.js";
 
 const config = loadConfig(process.env);
@@ -96,6 +97,10 @@ app.post("/incidents/:id/review", async (req, res) => {
         error: "This incident has no classification, so give both a category and a priority",
       });
   }
+});
+
+app.get("/stats", async (_req, res) => {
+  res.json(await getStats(mongo.db()));
 });
 
 /** Names every problem in one line. */

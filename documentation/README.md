@@ -1,6 +1,6 @@
 # Documentation
 
-Use the [root README](../README.md) for setup and a quick start.
+These pages describe the logging pipeline. For SignalDesk, setup and a quick start, use the [root README](../README.md).
 
 - [Architecture](ARCHITECTURE.md): components, message flow, correlation IDs, and reliability trade-offs.
 - [API Reference](API.md): health and log-query endpoints.

@@ -130,6 +130,10 @@ _Avoid_: Mode, strategy
 How well a method finds examples: the share of an item's 5 examples that have the item's category, averaged over the items.
 _Avoid_: Search accuracy
 
+**Grouping savings**:
+The share of LLM calls avoided because repeats of an error share one incident.
+_Avoid_: Deduplication rate
+
 **Error template**:
 A pattern from which synthetic error logs are generated.
 _Avoid_: Fingerprint, placeholder text

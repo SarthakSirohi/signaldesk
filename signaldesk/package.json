@@ -14,6 +14,7 @@
     "dataset:download": "tsx src/evaluation/downloadDataset.ts",
     "dataset:counts": "tsx src/evaluation/showMapping.ts",
     "evaluate": "tsx src/evaluation/evaluate.ts",
+    "savings": "tsx src/evaluation/measureSavings.ts",
     "knowledge:load": "tsx src/evaluation/loadKnowledgeBase.ts",
     "threshold": "tsx src/evaluation/findThreshold.ts"
   },
