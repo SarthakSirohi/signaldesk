@@ -31,7 +31,7 @@ const rowSchema = z.object({
 });
 type Row = z.output<typeof rowSchema>;
 
-const PRIORITIES = { high: "P1", medium: "P2", low: "P3" } as const;
+const PRIORITY_MAPPING = { high: "P1", medium: "P2", low: "P3" } as const;
 
 /** Reads the dataset's English tickets. Those without a subject are skipped, as our API would. */
 export function readTickets(csv: string): DatasetTicket[] {
@@ -44,7 +44,7 @@ export function readTickets(csv: string): DatasetTicket[] {
       subject: cleanText(row.subject),
       body: cleanText(row.body),
       category: mapCategory(row),
-      priority: PRIORITIES[row.priority],
+      priority: PRIORITY_MAPPING[row.priority],
     }))
     .filter(({ language, subject, body }) => language === "en" && subject && body)
     .map(({ language: _language, ...ticket }) => ticket);

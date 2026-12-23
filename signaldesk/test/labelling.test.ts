@@ -5,12 +5,16 @@ import type { DatasetTicket } from "../src/evaluation/dataset.js";
 import { selectItems, toLabellingCsv } from "../src/evaluation/labelling.js";
 import { fingerprintErrorLog } from "../src/fingerprint.js";
 
+// Eight words that no other ticket has.
+const ownWords = (name: string) =>
+  Array.from({ length: 8 }, (_, index) => `${name}word${index}`).join(" ");
+
 // 40 tickets in each category, and 40 that fit none.
 const tickets: DatasetTicket[] = [...CATEGORIES, undefined].flatMap((category, group) =>
   Array.from({ length: 40 }, (_, index) => ({
     id: `ticket-${group * 40 + index + 1}`,
     subject: `Subject ${group}-${index}`,
-    body: `Body ${group}-${index}`,
+    body: ownWords(`group${group}ticket${index}`),
     category,
     priority: "P2",
   })),
@@ -41,6 +45,48 @@ describe("selectItems", () => {
 
   it("gives the same items in the same order, whatever the order of the tickets", () => {
     expect(selectItems([...tickets].reverse())).toEqual(items);
+  });
+
+  it("never picks two tickets that are near copies of each other", () => {
+    const withCopies = tickets.flatMap((ticket) => [
+      ticket,
+      { ...ticket, id: `${ticket.id}-copy`, body: `${ticket.body} changed` },
+    ]);
+
+    const originals = selectItems(withCopies)
+      .filter(({ source }) => source === "ticket")
+      .map(({ id }) => id.replace("-copy", ""));
+
+    expect(new Set(originals).size).toBe(105);
+  });
+
+  it("mixes the order, so that neighbours say nothing about an item's category", () => {
+    // Very different category sizes, as in the real dataset.
+    const sizes = [100, 20, 400, 50, 100, 45];
+    const uneven = CATEGORIES.flatMap((category, group) =>
+      Array.from({ length: sizes[group] ?? 0 }, (_, index) => ({
+        id: `ticket-${group * 1000 + index}`,
+        subject: "Help",
+        body: ownWords(`uneven${group}ticket${index}`),
+        category,
+        priority: "P2" as const,
+      })),
+    );
+    const mixed = selectItems(uneven);
+    const groupOf = (id: string) => uneven.find((ticket) => ticket.id === id)?.category ?? "error log";
+
+    for (const group of [...CATEGORIES, "error log"]) {
+      const rows = mixed.flatMap(({ id }, row) => (groupOf(id) === group ? [row] : []));
+      const shareInFirstHalf = rows.filter((row) => row < 75).length / rows.length;
+      expect(shareInFirstHalf, group).toBeGreaterThan(0.25);
+      expect(shareInFirstHalf, group).toBeLessThan(0.75);
+    }
+  });
+
+  it("gives error logs IDs that don't show their place in the template list", () => {
+    const errorIds = items.filter(({ source }) => source !== "ticket").map(({ id }) => id);
+
+    expect(errorIds.every((id) => /^error-[0-9a-f]{8}$/.test(id))).toBe(true);
   });
 
   it("uses a different error for each of the 45 error logs", () => {

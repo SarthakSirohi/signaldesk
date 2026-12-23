@@ -1,13 +1,16 @@
-import type { ErrorLog } from "../grouping.js";
+export interface ErrorTemplate {
+  machine: string;
+  /** May contain {number}, {ip} and {id}, which are filled in when the items are selected. */
+  text: string;
+}
 
 /**
  * Error templates reserved for the 150 hand-labelled items. Never use them, or close copies of
  * them, for the knowledge base: the answers would then be searchable (ADR 0007).
  *
- * Each template gives one item. {number}, {ip} and {id} are filled in when the items are selected.
- * Add new ones only at the end, because an item's ID is its position in this list.
+ * Each template gives one item.
  */
-export const LABELLING_ERROR_TEMPLATES: ErrorLog[] = [
+export const LABELLING_ERROR_TEMPLATES: ErrorTemplate[] = [
   { machine: "checkout-api-1", text: "Card charge for order {number} declined by processor: insufficient_funds" },
   { machine: "gateway-1", text: "All 3 upstream servers for /api/checkout are unhealthy, returning 503 to every request" },
   { machine: "auth-api-2", text: "LDAP bind failed for service account svc-login: invalid credentials" },

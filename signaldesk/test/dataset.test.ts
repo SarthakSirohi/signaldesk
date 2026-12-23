@@ -46,8 +46,13 @@ describe("readTickets", () => {
     expect(categoryOf(row)).toBeUndefined();
   });
 
-  it("uses the first matching rule when several match", () => {
-    expect(categoryOf({ type: "Incident", tags: ["Bug", "Login"] })).toBe("auth");
+  it.each([
+    ["auth", { queue: "Service Outages and Maintenance", type: "Incident", tags: ["Login"] }],
+    ["outage", { queue: "Service Outages and Maintenance", type: "Incident", tags: ["Bug"] }],
+    ["billing", { queue: "Billing and Payments", type: "Incident", tags: ["Bug", "Refund"] }],
+    ["billing", { queue: "Billing and Payments", type: "Change", tags: ["Feature", "Invoice"] }],
+  ])("uses the first match, %s, when several labels fit", (category, row) => {
+    expect(categoryOf(row)).toBe(category);
   });
 
   it.each([

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CATEGORIES, PRIORITIES } from "./classifier.js";
 import { loadConfig } from "./config.js";
 import { askForJson, getModelMemory } from "./ollama.js";
 
@@ -7,8 +8,8 @@ import { askForJson, getModelMemory } from "./ollama.js";
 const config = loadConfig(process.env);
 
 const answerSchema = z.object({
-  category: z.enum(["billing", "auth", "bug", "outage", "feature_request", "other"]),
-  priority: z.enum(["P0", "P1", "P2", "P3"]),
+  category: z.enum(CATEGORIES),
+  priority: z.enum(PRIORITIES),
   reason: z.string(),
 });
 

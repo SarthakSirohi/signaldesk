@@ -2,7 +2,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 export const CATEGORIES = ["billing", "auth", "bug", "outage", "feature_request", "other"] as const;
 export type Category = (typeof CATEGORIES)[number];
-export type Priority = "P0" | "P1" | "P2" | "P3";
+export const PRIORITIES = ["P0", "P1", "P2", "P3"] as const;
+export type Priority = (typeof PRIORITIES)[number];
 
 export interface Classification {
   category: Category;

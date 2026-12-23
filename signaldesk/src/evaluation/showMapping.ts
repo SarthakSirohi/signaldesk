@@ -1,18 +1,17 @@
-import { readFile } from "node:fs/promises";
-import { CATEGORIES } from "../classifier.js";
+import { CATEGORIES, type Priority } from "../classifier.js";
 import { readTickets } from "./dataset.js";
-import { DATASET_FILE } from "./files.js";
+import { readDataset } from "./files.js";
 
 // Shows how many tickets the mapping puts in each category and priority.
 // Run it with: npm run dataset:counts
-const tickets = readTickets(await readFile(DATASET_FILE, "utf8"));
+const tickets = readTickets(await readDataset());
 
 console.log(`English tickets with a subject: ${tickets.length}`);
 console.table(
   Object.fromEntries(
     [...CATEGORIES, undefined].map((category) => {
       const mapped = tickets.filter((ticket) => ticket.category === category);
-      const count = (priority: string) =>
+      const count = (priority: Priority) =>
         mapped.filter((ticket) => ticket.priority === priority).length;
       return [
         category ?? "(left out)",
