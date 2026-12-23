@@ -1,9 +1,10 @@
 import { expect, it } from "vitest";
+import type { Category } from "../src/classifier.js";
 import type { EvaluationItem } from "../src/evaluation/evaluationItems.js";
 import type { ItemResult } from "../src/evaluation/results.js";
 import { calculateScores } from "../src/evaluation/scores.js";
 
-const item = (id: string, category: "billing" | "auth" | "bug"): EvaluationItem => ({
+const item = (id: string, category: Category): EvaluationItem => ({
   id,
   split: "test",
   text: "Any text",
@@ -12,7 +13,7 @@ const item = (id: string, category: "billing" | "auth" | "bug"): EvaluationItem 
 });
 const answer = (
   id: string,
-  category: "billing" | "auth" | "bug",
+  category: Category,
   priority: "P1" | "P2",
   latencyMs: number,
 ): ItemResult => ({

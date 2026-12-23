@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classificationSchema, quoteIncidentText } from "../src/classifier.js";
-import { parseReply } from "../src/ollama.js";
+import { InvalidReplyError, parseReply } from "../src/ollama.js";
 
 const valid = {
   reason: "The customer was charged twice.",
@@ -24,6 +24,7 @@ describe("the LLM's reply", () => {
     ["a missing category", { ...valid, category: undefined }, /category/],
   ])("is rejected for %s, naming the problem", (_problem, reply, message) => {
     expect(() => parse(reply)).toThrow(message);
+    expect(() => parse(reply)).toThrow(InvalidReplyError);
   });
 
   it("is rejected when it is cut off", () => {

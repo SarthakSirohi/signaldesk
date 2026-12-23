@@ -6,6 +6,7 @@ import type { Classify } from "../src/classifier.js";
 import type { EvaluationItem } from "../src/evaluation/evaluationItems.js";
 import { openResults, type RunDetails } from "../src/evaluation/results.js";
 import { evaluateItems } from "../src/evaluation/evaluateItems.js";
+import { InvalidReplyError } from "../src/ollama.js";
 
 let folder: string;
 let file: string;
@@ -18,7 +19,7 @@ afterEach(() => rm(folder, { recursive: true }));
 const run: RunDetails = {
   method: "LLM only",
   model: "qwen3:4b-instruct",
-  promptHash: "abc",
+  requestHash: "abc",
   itemsHash: "def",
   hardware: { cpu: "Any CPU", ramGib: 16, gpu: "Any GPU" },
 };
@@ -27,12 +28,11 @@ const items = ["1", "2", "3"].map(
 );
 const bug = { category: "bug", priority: "P2", llmConfidence: 0.9, reason: "It fails" } as const;
 const ids = (results: { id: string }[]) => results.map(({ id }) => id);
-const available = async () => {};
 
 describe("saved results", () => {
   it("continue an interrupted run without repeating items", async () => {
     const first = await openResults(file, run);
-    await evaluateItems(items.slice(0, 2), first, async () => bug, available);
+    await evaluateItems(items.slice(0, 2), first, async () => bug);
 
     const asked: string[] = [];
     const classify: Classify = async (text) => {
@@ -40,7 +40,7 @@ describe("saved results", () => {
       return bug;
     };
     const second = await openResults(file, run);
-    await evaluateItems(items, second, classify, available);
+    await evaluateItems(items, second, classify);
 
     expect(asked).toEqual(["3"]);
     expect(ids(second.results)).toEqual(["1", "2", "3"]);
@@ -54,23 +54,28 @@ describe("saved results", () => {
       return bug;
     };
 
-    await evaluateItems(items, saved, classify, available);
+    await evaluateItems(items, saved, classify);
 
     expect(savedBefore).toEqual([0, 1, 2]);
   });
 
   it("lose only the result that was being written during a crash", async () => {
-    await evaluateItems(items.slice(0, 1), await openResults(file, run), async () => bug, available);
+    await evaluateItems(items.slice(0, 1), await openResults(file, run), async () => bug);
     await appendFile(file, '{"id":"2","laten');
 
     const reopened = await openResults(file, run);
     expect(ids(reopened.results)).toEqual(["1"]);
 
-    await evaluateItems(items, reopened, async () => bug, available);
+    await evaluateItems(items, reopened, async () => bug);
     expect(ids((await openResults(file, run)).results)).toEqual(["1", "2", "3"]);
   });
 
-  it.each([{ model: "llama3.2:latest" }, { promptHash: "changed" }, { itemsHash: "changed" }])(
+  it.each([
+    { model: "llama3.2:latest" },
+    { requestHash: "changed" },
+    { itemsHash: "changed" },
+    { hardware: { ...run.hardware, gpu: "Another GPU" } },
+  ])(
     "can't be continued by a different run: %o",
     async (change) => {
       await openResults(file, run);
@@ -83,29 +88,27 @@ describe("saved results", () => {
 });
 
 describe("evaluateItems", () => {
-  const failsOn2: Classify = async (text) => {
-    if (text === "2") throw new Error("Invalid reply");
-    return bug;
-  };
-
-  it("saves a failed item with its error and continues", async () => {
-    const saved = await openResults(file, run);
-
-    await evaluateItems(items, saved, failsOn2, available);
-
-    expect(ids(saved.results)).toEqual(["1", "2", "3"]);
-    expect(saved.results[1]).toMatchObject({ error: "Invalid reply" });
-  });
-
-  it("stops without blaming the item when the LLM is unavailable", async () => {
-    const saved = await openResults(file, run);
-    const unavailable = async () => {
-      throw new Error("Cannot reach Ollama");
+  const failsOn2With =
+    (error: Error): Classify =>
+    async (text) => {
+      if (text === "2") throw error;
+      return bug;
     };
 
-    await expect(evaluateItems(items, saved, failsOn2, unavailable)).rejects.toThrow(
-      "Cannot reach Ollama",
-    );
+  it("saves an invalid reply as a failed item and continues", async () => {
+    const saved = await openResults(file, run);
+
+    await evaluateItems(items, saved, failsOn2With(new InvalidReplyError("Unknown category")));
+
+    expect(ids(saved.results)).toEqual(["1", "2", "3"]);
+    expect(saved.results[1]).toMatchObject({ error: "Unknown category" });
+  });
+
+  it("stops at any other problem, so that the item can be tried again", async () => {
+    const saved = await openResults(file, run);
+    const crashed = failsOn2With(new Error("Ollama answered 500"));
+
+    await expect(evaluateItems(items, saved, crashed)).rejects.toThrow("Ollama answered 500");
     expect(ids(saved.results)).toEqual(["1"]);
   });
 });

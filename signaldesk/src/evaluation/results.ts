@@ -1,12 +1,13 @@
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import type { Classification } from "../classifier.js";
 
 export interface RunDetails {
   method: string;
   model: string;
-  /** Changes with the instructions and the reply's schema. */
-  promptHash: string;
+  /** Changes with the model's version and everything sent to it, apart from the item's text. */
+  requestHash: string;
   /** Changes with the evaluated items and their labels. */
   itemsHash: string;
   hardware: { cpu: string; ramGib: number; gpu: string };
@@ -39,9 +40,10 @@ export async function openResults(file: string, run: RunDetails): Promise<SavedR
     .filter(Boolean)
     .map((line) => JSON.parse(line)) as [RunDetails?, ...ItemResult[]];
 
-  if (!isSameRun(savedRun, run)) {
+  if (!isDeepStrictEqual(savedRun, run)) {
     throw new Error(
-      `${file} belongs to a different model, prompt or set of items; move it away to start again`,
+      `${file} belongs to a different model, prompt, set of items or computer; ` +
+        "move it away to start again",
     );
   }
 
@@ -57,10 +59,6 @@ export async function openResults(file: string, run: RunDetails): Promise<SavedR
       results.push(result);
     },
   };
-}
-
-function isSameRun(a: RunDetails, b: RunDetails): boolean {
-  return (["method", "model", "promptHash", "itemsHash"] as const).every((key) => a[key] === b[key]);
 }
 
 function toLine(value: object): string {

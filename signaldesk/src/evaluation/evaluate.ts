@@ -4,8 +4,8 @@ import { cpus, totalmem } from "node:os";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import { classificationSchema, createClassifier, INSTRUCTIONS } from "../classifier.js";
-import { checkOllama } from "../ollama.js";
+import { classificationRequest, createClassifier } from "../classifier.js";
+import { checkOllama, InvalidReplyError } from "../ollama.js";
 import { readTickets } from "./dataset.js";
 import { evaluateItems, withoutResult } from "./evaluateItems.js";
 import { selectItems } from "./evaluationItems.js";
@@ -29,11 +29,13 @@ const testItems = selectItems(readTickets(await readDataset())).filter(
 );
 const items = testItems.slice(0, limit);
 
-await checkOllama(config);
+const modelDigest = await checkOllama(config);
+// Long enough to be shortened, so that a new length limit changes the hash too.
+const sampleRequest = classificationRequest(config, "x".repeat(100_000));
 const saved = await openResults(file, {
   method: "LLM only",
   model: config.ollamaModel,
-  promptHash: hash([INSTRUCTIONS, z.toJSONSchema(classificationSchema)]),
+  requestHash: hash([modelDigest, sampleRequest]),
   itemsHash: hash(testItems),
   hardware: {
     cpu: cpus()[0]?.model.trim() ?? "unknown",
@@ -47,8 +49,13 @@ if (remaining.length > 0) {
   console.log(`${items.length - remaining.length} of ${items.length} items are already done`);
   const classify = createClassifier(config);
   // The first call also loads the model, so it is not counted in the latency.
-  await classify("Warm-up: the printer on the second floor is out of paper.");
-  await evaluateItems(items, saved, classify, () => checkOllama(config));
+  try {
+    await classify("Warm-up: the printer on the second floor is out of paper.");
+  } catch (error) {
+    // Even an invalid reply has warmed up the model.
+    if (!(error instanceof InvalidReplyError)) throw error;
+  }
+  await evaluateItems(items, saved, classify);
 }
 
 const scores = calculateScores(items, saved.results);
@@ -66,7 +73,7 @@ console.table({
   "Macro-F1": percent(scores.macroF1),
   "Priority accuracy": percent(scores.priorityAccuracy),
   "Recall@5": "not applicable (no examples)",
-  "Average latency": latency === undefined ? "unknown" : `${(latency / 1000).toFixed(1)} s`,
+  "Average latency (without failed items)": latency === undefined ? "unknown" : `${(latency / 1000).toFixed(1)} s`,
   Model: saved.run.model,
   CPU: saved.run.hardware.cpu,
   RAM: `${saved.run.hardware.ramGib} GiB`,

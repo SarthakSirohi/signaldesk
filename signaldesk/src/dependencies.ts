@@ -14,6 +14,8 @@ export function dependencyChecks(
       await mongo.db().command({ ping: 1 }, { timeoutMS: 3000 });
     },
     kafka: () => checkKafka(config.kafkaBroker),
-    ollama: () => checkOllama(config),
+    ollama: async () => {
+      await checkOllama(config);
+    },
   };
 }

@@ -7,31 +7,38 @@ const LLM_TIMEOUT_MS = 2 * 60 * 1000;
 const INFO_TIMEOUT_MS = 3000;
 const CONTEXT_TOKENS = 4096;
 
-const modelListSchema = z.object({ models: z.array(z.object({ name: z.string() })) });
+const modelListSchema = z.object({ models: z.array(z.object({ name: z.string(), digest: z.string() })) });
 const chatReplySchema = z.object({ message: z.object({ content: z.string() }) });
 const loadedModelsSchema = z.object({
   models: z.array(z.object({ name: z.string(), size: z.number(), size_vram: z.number() })),
 });
 
-/** Rejects when Ollama can't be reached or doesn't have the configured model. */
-export async function checkOllama(config: OllamaConfig): Promise<void> {
+/**
+ * Rejects when Ollama can't be reached or doesn't have the configured model. Otherwise returns the
+ * model's digest, which identifies its exact version.
+ */
+export async function checkOllama(config: OllamaConfig): Promise<string> {
   const { models } = modelListSchema.parse(await callOllama(config, "/api/tags", INFO_TIMEOUT_MS));
 
-  if (!models.some((model) => model.name === config.ollamaModel)) {
+  const model = models.find(({ name }) => name === config.ollamaModel);
+  if (!model) {
     throw new Error(
       `Ollama is running but has no model named ${config.ollamaModel}; run: ollama pull ${config.ollamaModel}`,
     );
   }
+  return model.digest;
 }
 
-/** Asks the LLM for JSON. The one schema both shapes the reply and validates it. */
-export async function askForJson<Schema extends z.ZodType>(
+/** The LLM answered, but not with what was asked. Any other error means that it did not answer. */
+export class InvalidReplyError extends Error {}
+
+/** Everything that shapes the LLM's answer. The schema also validates it, in parseReply. */
+export function createChatRequest(
   config: OllamaConfig,
-  schema: Schema,
+  schema: z.ZodType,
   prompt: { instructions: string; input: string },
-  stopping?: AbortSignal,
-): Promise<z.output<Schema>> {
-  const request = {
+) {
+  return {
     model: config.ollamaModel,
     messages: [
       { role: "system", content: prompt.instructions },
@@ -42,9 +49,16 @@ export async function askForJson<Schema extends z.ZodType>(
     think: false,
     options: { temperature: 0, num_ctx: CONTEXT_TOKENS },
   };
-  const reply = await callOllama(config, "/api/chat", LLM_TIMEOUT_MS, request, stopping);
+}
 
-  return parseReply(schema, chatReplySchema.parse(reply).message.content);
+/** Sends a chat request and returns the text of the reply. */
+export async function askLlm(
+  config: OllamaConfig,
+  request: ReturnType<typeof createChatRequest>,
+  stopping?: AbortSignal,
+): Promise<string> {
+  const reply = await callOllama(config, "/api/chat", LLM_TIMEOUT_MS, request, stopping);
+  return chatReplySchema.parse(reply).message.content;
 }
 
 /** Validates the text of an LLM reply, or throws an error that names every problem. */
@@ -56,13 +70,13 @@ export function parseReply<Schema extends z.ZodType>(
   try {
     reply = JSON.parse(content);
   } catch {
-    throw new Error("The LLM's reply is not valid JSON");
+    throw new InvalidReplyError("The LLM's reply is not valid JSON");
   }
 
   const result = schema.safeParse(reply);
   if (!result.success) {
     const problems = result.error.issues.map(({ path, message }) => `${path.join(".")}: ${message}`);
-    throw new Error(`The LLM's reply is invalid: ${problems.join("; ")}`);
+    throw new InvalidReplyError(`The LLM's reply is invalid: ${problems.join("; ")}`);
   }
   return result.data;
 }
