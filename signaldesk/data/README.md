@@ -6,6 +6,8 @@ Everything here except this file stays on your computer and is not committed.
 |---|---|
 | `npm run dataset:download` | Downloads the ticket dataset |
 | `npm run dataset:counts` | Shows how many tickets fall in each category and priority, and which are evaluated |
+| `npm run evaluate` | Scores the LLM on the 70 test items and saves each result in `results/`. Run it again to continue an interrupted run |
+| `npm run evaluate -- --limit 5` | Scores only the first 5 test items, as a quick check |
 
 The evaluation uses 105 of these tickets, scored against the dataset's own labels (ADR 0008).
 The same dataset always gives the same 105.

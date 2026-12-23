@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Config } from "./config.js";
 
-type OllamaConfig = Pick<Config, "ollamaUrl" | "ollamaModel">;
+export type OllamaConfig = Pick<Config, "ollamaUrl" | "ollamaModel">;
 
 const LLM_TIMEOUT_MS = 2 * 60 * 1000;
 const INFO_TIMEOUT_MS = 3000;
