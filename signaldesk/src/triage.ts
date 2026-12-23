@@ -1,8 +1,9 @@
 import type { Db } from "mongodb";
 import type { Classification, Classify } from "./classifier.js";
+import { type Assessment, assess } from "./confidence.js";
 import { type Embed, type Example, findExamples } from "./knowledgeBase.js";
 
-export interface TriageResult {
+export interface TriageResult extends Assessment {
   classification: Classification;
   /** In full, best first. The LLM was shown the start of each. */
   examples: Example[];
@@ -12,9 +13,10 @@ export interface TriageResult {
 export type Triage = (text: string) => Promise<TriageResult>;
 
 /** Creates a triage that classifies with the help of the most relevant examples. */
-export function createTriage(db: Db, embed: Embed, classify: Classify): Triage {
+export function createTriage(db: Db, embed: Embed, classify: Classify, threshold: number): Triage {
   return async (text) => {
     const examples = await findExamples(db, embed, text);
-    return { examples, classification: await classify(text, examples) };
+    const classification = await classify(text, examples);
+    return { classification, examples, ...assess(classification, examples, threshold) };
   };
 }

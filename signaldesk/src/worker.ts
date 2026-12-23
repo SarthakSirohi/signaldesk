@@ -56,7 +56,12 @@ async function processIncidents(): Promise<void> {
   while (!stopping.signal.aborted) {
     try {
       // Loaded here, because the first download takes a while and must not hold up intake.
-      triage ??= createTriage(mongo.db(), await loadEmbedder(config.modelCacheDir), classify);
+      triage ??= createTriage(
+        mongo.db(),
+        await loadEmbedder(config.modelCacheDir),
+        classify,
+        config.threshold,
+      );
       const processed = await processNextIncident(
         mongo.db(),
         triage,

@@ -8,6 +8,7 @@ const validEnv = {
   OLLAMA_URL: "http://host.docker.internal:11434",
   OLLAMA_MODEL: "qwen3:4b-instruct",
   MODEL_CACHE_DIR: "/models",
+  THRESHOLD: "0.8",
 };
 
 describe("loadConfig", () => {
@@ -19,6 +20,7 @@ describe("loadConfig", () => {
       ollamaUrl: "http://host.docker.internal:11434",
       ollamaModel: "qwen3:4b-instruct",
       modelCacheDir: "/models",
+      threshold: 0.8,
     });
   });
 
@@ -26,6 +28,14 @@ describe("loadConfig", () => {
     const env = { ...validEnv, PORT: "abc", OLLAMA_URL: "not a url", OLLAMA_MODEL: undefined };
 
     expect(() => loadConfig(env)).toThrow(/PORT[^]*OLLAMA_URL[^]*OLLAMA_MODEL/);
+  });
+
+  it("uses a threshold of 0.7 when none is set", () => {
+    expect(loadConfig({ ...validEnv, THRESHOLD: undefined })).toMatchObject({ threshold: 0.7 });
+  });
+
+  it.each(["", " ", "80", "-0.1", "high"])("rejects %j as a threshold", (THRESHOLD) => {
+    expect(() => loadConfig({ ...validEnv, THRESHOLD })).toThrow(/THRESHOLD/);
   });
 
   it("rejects a model name without a tag, because Ollama lists models with one", () => {

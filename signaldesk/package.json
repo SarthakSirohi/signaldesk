@@ -14,7 +14,8 @@
     "dataset:download": "tsx src/evaluation/downloadDataset.ts",
     "dataset:counts": "tsx src/evaluation/showMapping.ts",
     "evaluate": "tsx src/evaluation/evaluate.ts",
-    "knowledge:load": "tsx src/evaluation/loadKnowledgeBase.ts"
+    "knowledge:load": "tsx src/evaluation/loadKnowledgeBase.ts",
+    "threshold": "tsx src/evaluation/findThreshold.ts"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",

@@ -226,7 +226,9 @@ services:
     restart: unless-stopped
     # Time to leave the Kafka group. If killed first, the next worker waits about 30 s to join.
     stop_grace_period: 15s
-    environment: *signaldesk-environment
+    environment:
+      <<: *signaldesk-environment
+      THRESHOLD: ${THRESHOLD:-0.7}
     volumes:
       - signaldesk_models:/models
     extra_hosts:

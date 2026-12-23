@@ -13,7 +13,7 @@ export interface ProcessedIncident {
    * "lock lost" means that another worker took over, so this result was not saved.
    * "given back" means that this worker is stopping, so the try does not count.
    */
-  outcome: "done" | "will retry" | "failed" | "lock lost" | "given back";
+  outcome: "done" | "needs review" | "will retry" | "failed" | "lock lost" | "given back";
   error?: string;
 }
 
@@ -35,11 +35,13 @@ export async function processNextIncident(
     return recordFailure(db, incident, error, getNow());
   }
 
+  const { needsReview, ...fields } = result;
   const saved = await finishClaim(db, incident, {
-    $set: { status: "DONE", ...result },
+    $set: { status: needsReview ? "NEEDS_REVIEW" : "DONE", ...fields },
     $unset: { claimableAt: "" },
   });
-  return { incident, outcome: saved ? "done" : "lock lost" };
+  if (!saved) return { incident, outcome: "lock lost" };
+  return { incident, outcome: needsReview ? "needs review" : "done" };
 }
 
 /** Claims the incident that has waited longest, or returns null when none can be claimed. */

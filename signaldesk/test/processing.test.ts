@@ -28,7 +28,14 @@ const similar = {
   category: "outage",
   priority: "P1",
 } as const;
-const succeeds: Triage = async () => ({ classification: outage, examples: [similar] });
+const confident = {
+  classification: outage,
+  examples: [similar],
+  agreement: 0.8,
+  finalConfidence: 0.85,
+  needsReview: false,
+} as const;
+const succeeds: Triage = async () => ({ ...confident, examples: [similar] });
 const fails: Triage = async () => {
   throw new Error("Ollama is not running");
 };
@@ -92,6 +99,7 @@ describe("processNextIncident", () => {
   it("classifies the incident's text and saves the result with its examples", async () => {
     await groupErrorLog(db, diskFull, start);
     const triageByText: Triage = async (text) => ({
+      ...confident,
       classification: { ...outage, reason: `Read: ${text}` },
       examples: [similar],
     });
@@ -103,6 +111,33 @@ describe("processNextIncident", () => {
       tries: 1,
       classification: { ...outage, reason: "Read: Disk full" },
       examples: [similar],
+      agreement: 0.8,
+      finalConfidence: 0.85,
+    });
+  });
+
+  it("leaves an uncertain incident waiting for review, even when it repeats", async () => {
+    await groupErrorLog(db, diskFull, start);
+    const isUnsure: Triage = async () => ({
+      ...confident,
+      examples: [similar],
+      agreement: 0.2,
+      finalConfidence: 0.55,
+      needsReview: true,
+    });
+
+    expect(await processNextIncident(db, isUnsure, at(0))).toMatchObject({
+      outcome: "needs review",
+    });
+    await groupErrorLog(db, diskFull, later(60));
+
+    expect(await processNextIncident(db, succeeds, at(100_000))).toBeNull();
+    expect(await onlyIncident()).toMatchObject({
+      status: "NEEDS_REVIEW",
+      classification: outage,
+      agreement: 0.2,
+      finalConfidence: 0.55,
+      count: 2,
     });
   });
 
@@ -191,7 +226,7 @@ describe("processNextIncident", () => {
       await groupErrorLog(db, diskFull, start);
       const newer = { ...outage, reason: "The newer result" };
       const overtaken: Triage = async (text) => {
-        await processNextIncident(db, async () => ({ classification: newer, examples: [] }), at(LOCK_SECONDS));
+        await processNextIncident(db, async () => ({ ...confident, classification: newer, examples: [] }), at(LOCK_SECONDS));
         return lateAnswer(text);
       };
 

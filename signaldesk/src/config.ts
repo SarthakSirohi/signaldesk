@@ -7,6 +7,8 @@ const settingsSchema = z.object({
   OLLAMA_URL: z.url({ protocol: /^https?$/ }),
   OLLAMA_MODEL: z.string().regex(/^[^\s:]+:[^\s:]+$/, "must be name:tag, as shown by: ollama list"),
   MODEL_CACHE_DIR: z.string().min(1),
+  // An empty value is an error: read as the number 0, it would let every incident skip review.
+  THRESHOLD: z.string().regex(/\S/).pipe(z.coerce.number<string>().min(0).max(1)).default(0.7),
 });
 
 export interface Config {
@@ -17,6 +19,8 @@ export interface Config {
   ollamaModel: string;
   /** Where the embedding model's files are kept between restarts. */
   modelCacheDir: string;
+  /** The final confidence below which an incident needs review. */
+  threshold: number;
 }
 
 /** Reads the settings, or throws one error that names every bad one. */
@@ -39,5 +43,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     ollamaUrl: settings.OLLAMA_URL,
     ollamaModel: settings.OLLAMA_MODEL,
     modelCacheDir: settings.MODEL_CACHE_DIR,
+    threshold: settings.THRESHOLD,
   };
 }

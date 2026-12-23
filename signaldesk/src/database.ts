@@ -36,6 +36,10 @@ export interface Incident {
   classification?: Classification;
   /** In full, best first. The LLM was shown the start of each. */
   examples?: Example[];
+  /** The share of the 5 examples with the same category. */
+  agreement?: number;
+  /** The average of LLM confidence and agreement. Below the threshold, a human must review it. */
+  finalConfidence?: number;
   /** Why the latest failed try failed. Kept after a later success. */
   lastError?: string;
 }
