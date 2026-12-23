@@ -1,4 +1,4 @@
-import { type Collection, type Db, MongoServerError } from "mongodb";
+import { type Collection, type Db, MongoServerError, ObjectId, type WithId } from "mongodb";
 import type { Classification } from "./classifier.js";
 import type { Example } from "./knowledgeBase.js";
 import type { ActionType } from "./rules.js";
@@ -31,6 +31,16 @@ export interface ReviewNotice {
   lastError?: string;
 }
 
+/** What the rules, the knowledge base and messages need from a decision. */
+export type Labels = Pick<Classification, "category" | "priority">;
+
+/** A human's decision about an incident. It wins over the classification. */
+export interface Review extends Labels {
+  reviewedAt: Date;
+  /** Whether the worker has added it, so that later incidents can find it. */
+  isInKnowledgeBase: boolean;
+}
+
 export interface Incident {
   fingerprint: string;
   /** Whether it still absorbs repeats. Says nothing about its status (ADR 0002). */
@@ -59,7 +69,12 @@ export interface Incident {
   agreement?: number;
   /** The average of LLM confidence and agreement. Below the threshold, a human must review it. */
   finalConfidence?: number;
-  /** Saved with the result, unless it needs review. Empty when no rule matches. */
+  /** The latest review. The classification stays as the LLM gave it. */
+  review?: Review;
+  /**
+   * Saved with the result or the review. A review keeps those already sent, even when no rule still
+   * calls for them.
+   */
   actions?: Action[];
   /** Like tries, but for sending the actions. */
   actionTries?: number;
@@ -71,6 +86,16 @@ export interface Incident {
 
 export function incidents(db: Db): Collection<Incident> {
   return db.collection<Incident>("incidents");
+}
+
+/** Returns null when there is no such incident, also when the ID is malformed. */
+export async function findIncident(db: Db, id: string): Promise<WithId<Incident> | null> {
+  return ObjectId.isValid(id) ? incidents(db).findOne({ _id: new ObjectId(id) }) : null;
+}
+
+/** The category and priority that count: the review's, or else the classification's. */
+export function labelsOf(incident: { review?: Labels; classification?: Labels }) {
+  return incident.review ?? incident.classification;
 }
 
 /** The fields that every new incident starts with, ready to be claimed at once. */
@@ -95,5 +120,12 @@ export async function createIndexes(db: Db): Promise<void> {
   await incidents(db).createIndex(
     { "reviewNotice.claimableAt": 1 },
     { name: "unsent_review_notice", sparse: true },
+  );
+  await incidents(db).createIndex(
+    { "review.reviewedAt": 1 },
+    {
+      name: "review_to_add",
+      partialFilterExpression: { "review.isInKnowledgeBase": false },
+    },
   );
 }

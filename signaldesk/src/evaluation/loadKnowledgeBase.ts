@@ -43,8 +43,9 @@ try {
     ),
   );
 
-  const { exact, near } = await findNearCopies(stored, items, embed);
-  console.log(`Compared ${stored.length} entries with ${items.length} evaluation items:`);
+  // Not the review entries, because evaluation never searches them.
+  const { exact, near } = await findNearCopies(seedEntries, items, embed);
+  console.log(`Compared ${seedEntries.length} seed entries with ${items.length} evaluation items:`);
   console.log(`  exact copies: ${exact.length}, near copies: ${near.length}`);
   if (exact.length + near.length > 0) {
     console.error("Evaluation items have leaked into the knowledge base:", [...exact, ...near]);

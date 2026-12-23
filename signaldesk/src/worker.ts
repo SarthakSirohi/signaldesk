@@ -8,9 +8,11 @@ import { loadEmbedder } from "./embedder.js";
 import { closeQuietIncidents } from "./grouping.js";
 import { getHealth } from "./health.js";
 import { startIntake } from "./intake.js";
+import type { Embed } from "./knowledgeBase.js";
 import { processNextIncident } from "./processing.js";
+import { addNextReviewEntry } from "./reviewEntries.js";
 import { createSender } from "./senders.js";
-import { createTriage, type Triage } from "./triage.js";
+import { createTriage } from "./triage.js";
 
 const HEALTH_INTERVAL_MS = 30_000;
 const CLAIM_INTERVAL_MS = 1000;
@@ -29,13 +31,14 @@ const sender = createSender(config.senderSettings);
 console.log(sender.isMock ? "Mock mode: messages are only recorded" : "Messages go to Slack and GitHub");
 
 const intake = await startIntake(config.kafkaBroker, mongo.db());
-let triage: Triage | undefined;
+let embedder: Promise<Embed> | undefined;
 // Separate loops, so that a slow LLM call holds up no message, and so that each loop has at most
-// one 10-second send to finish when the worker stops.
+// one 10-second send, or one embedding, to finish when the worker stops.
 const working = Promise.all([
   repeat("process incidents", processIncident),
   repeat("send actions", () => sendNext("Actions", sendNextActions)),
   repeat("send review notices", () => sendNext("Review notice", sendNextReviewNotice)),
+  repeat("add reviews to the knowledge base", addReviewEntry),
 ]);
 console.log("SignalDesk worker is running");
 
@@ -64,19 +67,32 @@ await mongo.close();
 
 /** Classifies one incident. Returns whether there was one. */
 async function processIncident(): Promise<boolean> {
-  // Loaded here, because the first download takes a while and must not hold up intake.
-  triage ??= createTriage(
-    mongo.db(),
-    await loadEmbedder(config.modelCacheDir),
-    classify,
-    config.threshold,
-  );
+  const triage = createTriage(mongo.db(), await getEmbedder(), classify, config.threshold);
   const processed = await processNextIncident(mongo.db(), triage, undefined, stopping.signal);
   if (!processed) return false;
 
   const { incident, outcome, error } = processed;
   logTry(`Incident ${incident._id}`, incident.tries, outcome, error);
   return true;
+}
+
+/** Adds one reviewed incident to the knowledge base. Returns whether there was one. */
+async function addReviewEntry(): Promise<boolean> {
+  const id = await addNextReviewEntry(mongo.db(), await getEmbedder());
+  if (id) console.log(`Added ${id} to the knowledge base`);
+  return id !== null;
+}
+
+/**
+ * Loads the embedding model once for both loops that need it, or again after a failure. Only those
+ * loops wait for it, because the first download takes a while and must not hold up intake.
+ */
+function getEmbedder(): Promise<Embed> {
+  embedder ??= loadEmbedder(config.modelCacheDir).catch((error: unknown) => {
+    embedder = undefined;
+    throw error;
+  });
+  return embedder;
 }
 
 /** Sends one incident's actions or one review notice, if any is due. */

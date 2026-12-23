@@ -58,7 +58,7 @@ export type SearchType = "vector" | "keyword" | "hybrid";
 type Origin = KnowledgeEntry["origin"];
 
 export interface KnowledgeEntry {
-  /** A seed entry has its ticket's ID. */
+  /** A seed entry has its ticket's ID, and a review entry has "review-" and its incident's ID. */
   _id: string;
   /** Where it came from: the prepared dataset, or a human review. */
   origin: "seed" | "review";

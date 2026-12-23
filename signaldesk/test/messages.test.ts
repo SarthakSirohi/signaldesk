@@ -43,6 +43,40 @@ describe("actionMessage", () => {
     expect(JSON.stringify(message)).toMatch(/6949f0000000000000000001.*Please refund me/);
   });
 
+  describe("for a reviewed incident", () => {
+    const reviewedAt = new Date("2026-12-23T10:00:00Z");
+
+    it("uses the corrected labels, without the final confidence or the LLM's reason", () => {
+      const review = { category: "bug", priority: "P0", reviewedAt } as const;
+      const issue = actionMessage("github_issue", { ...incident, review });
+      const slack = actionMessage("slack", { ...incident, review });
+
+      expect(issue).toMatchObject({ title: "[P0 bug] Card charged twice" });
+      for (const message of [issue, slack]) {
+        expect(JSON.stringify(message)).toContain("reviewed by a person");
+        expect(JSON.stringify(message)).not.toMatch(/P1|billing|0\.85|duplicate payment/);
+      }
+    });
+
+    it("keeps the LLM's reason when its classification was approved", () => {
+      const review = { category: "billing", priority: "P1", reviewedAt } as const;
+
+      expect(actionMessage("github_issue", { ...incident, review })).toMatchObject({
+        body: expect.stringContaining("A duplicate payment."),
+      });
+    });
+
+    it("needs no classification", () => {
+      const { _id, text } = incident;
+      const review = { category: "bug", priority: "P0", reviewedAt } as const;
+
+      expect(actionMessage("github_issue", { _id, text, review })).toMatchObject({
+        title: "[P0 bug] Card charged twice",
+        body: expect.not.stringContaining("undefined"),
+      });
+    });
+  });
+
   it("does not let an incident's text notify everyone or pose as a link in Slack", () => {
     const text = "<!channel> see <https://evil.example|our site> & more";
 

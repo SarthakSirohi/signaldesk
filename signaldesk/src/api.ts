@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 import express, { type ErrorRequestHandler } from "express";
-import { MongoClient, ObjectId, type WithId } from "mongodb";
+import { MongoClient, type WithId } from "mongodb";
 import { z } from "zod";
 import { loadConfig } from "./config.js";
-import { type Incident, INCIDENT_STATUSES, incidents } from "./database.js";
+import { findIncident, type Incident, INCIDENT_STATUSES, incidents } from "./database.js";
 import { dependencyChecks } from "./dependencies.js";
 import { getHealth } from "./health.js";
 import { createTicketProducer, publishTicket } from "./kafka.js";
+import { reviewIncident, submittedReviewSchema } from "./review.js";
 import { submittedTicketSchema } from "./tickets.js";
 
 const config = loadConfig(process.env);
@@ -28,10 +29,7 @@ app.get("/health", async (_req, res) => {
 app.post("/tickets", async (req, res) => {
   const submitted = submittedTicketSchema.safeParse(req.body);
   if (!submitted.success) {
-    const problems = submitted.error.issues.map(
-      ({ path, message }) => `${path.join(".") || "the ticket"} ${message}`,
-    );
-    res.status(400).json({ error: problems.join("; ") });
+    res.status(400).json({ error: problemsOf(submitted.error, "the ticket") });
     return;
   }
 
@@ -64,17 +62,48 @@ app.get("/incidents", async (req, res) => {
 });
 
 app.get("/incidents/:id", async (req, res) => {
-  const { id } = req.params;
-  const incident = ObjectId.isValid(id)
-    ? await incidents(mongo.db()).findOne({ _id: new ObjectId(id) })
-    : null;
-
+  const incident = await findIncident(mongo.db(), req.params.id);
   if (!incident) {
     res.status(404).json({ error: "Incident not found" });
     return;
   }
   res.json(toResponse(incident));
 });
+
+app.post("/incidents/:id/review", async (req, res) => {
+  const submitted = submittedReviewSchema.safeParse(req.body);
+  if (!submitted.success) {
+    res.status(400).json({ error: problemsOf(submitted.error, "the review") });
+    return;
+  }
+
+  const result = await reviewIncident(mongo.db(), req.params.id, submitted.data, new Date());
+  switch (result.outcome) {
+    case "reviewed":
+      // The worker carries out the actions and adds the knowledge base entry a moment later.
+      res.json(toResponse(result.incident));
+      return;
+    case "not found":
+      res.status(404).json({ error: "Incident not found" });
+      return;
+    case "not reviewable":
+      res.status(409).json({
+        error: `Only NEEDS_REVIEW and FAILED incidents can be reviewed, and this one is ${result.status}`,
+      });
+      return;
+    case "incomplete":
+      res.status(400).json({
+        error: "This incident has no classification, so give both a category and a priority",
+      });
+  }
+});
+
+/** Names every problem in one line. */
+function problemsOf(error: z.ZodError, whole: string): string {
+  return error.issues
+    .map(({ path, message }) => `${path.join(".") || whole} ${message}`)
+    .join("; ");
+}
 
 function toResponse({ _id, ...incident }: WithId<Incident>) {
   return { id: _id, ...incident };

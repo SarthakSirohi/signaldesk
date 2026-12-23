@@ -5,6 +5,7 @@ import { incidents } from "../src/database.js";
 import { closeQuietIncidents, groupErrorLog } from "../src/grouping.js";
 import type { Message } from "../src/messages.js";
 import { processNextIncident } from "../src/processing.js";
+import { reviewIncident } from "../src/review.js";
 import type { Sender } from "../src/senders.js";
 import type { Triage } from "../src/triage.js";
 import { useTestDatabase } from "./testDatabase.js";
@@ -266,8 +267,7 @@ describe("an incident that needs review", () => {
 
   it("is no longer announced once it has been reviewed", async () => {
     await processOne(p0Outage, true);
-    // Reviewing arrives with issue #14. All that matters here is that the status has changed.
-    await incidents(db).updateOne({}, { $set: { status: "DONE" } });
+    await reviewIncident(db, String((await onlyIncident())?._id), {}, later(0));
 
     expect(await sendNextReviewNotice(db, fakeSender(), at(0))).toBeNull();
   });

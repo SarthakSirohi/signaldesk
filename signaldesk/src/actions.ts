@@ -1,6 +1,6 @@
 import type { Db, WithId } from "mongodb";
 import { type Incident, incidents } from "./database.js";
-import { actionMessage, type ClassifiedIncident, reviewNoticeMessage } from "./messages.js";
+import { actionMessage, reviewNoticeMessage } from "./messages.js";
 import { errorMessage, LOCK_EXPIRED, LOCK_MS, MAX_TRIES, nextTryAt } from "./retries.js";
 import type { Sender } from "./senders.js";
 
@@ -29,7 +29,7 @@ export async function sendNextActions(
   const unsent = actions.filter(({ sentAt }) => !sentAt);
   const results = await Promise.allSettled(
     unsent.map(async ({ type }) => {
-      await sender.send(actionMessage(type, classified(incident)));
+      await sender.send(actionMessage(type, incident));
       const mark = { "actions.$.sentAt": getNow(), ...(sender.isMock && { "actions.$.isMock": true }) };
       await incidents(db).updateOne({ _id, "actions.type": type }, { $set: mark });
     }),
@@ -72,7 +72,7 @@ export async function sendNextReviewNotice(
   const claim = { _id: incident._id, "reviewNotice.tries": tries };
 
   try {
-    await sender.send(reviewNoticeMessage(classified(incident)));
+    await sender.send(reviewNoticeMessage(incident));
   } catch (cause) {
     const error = errorMessage(cause);
     const claimableAt = nextTryAt(tries, getNow());
@@ -135,13 +135,4 @@ async function claimReviewNotice(db: Db, now: Date): Promise<WithId<Incident> | 
     },
     { sort: { "reviewNotice.claimableAt": 1 }, returnDocument: "after" },
   );
-}
-
-/** Actions and review notices are saved together with a classification, so there always is one. */
-function classified(incident: WithId<Incident>): ClassifiedIncident {
-  const { classification, finalConfidence } = incident;
-  if (!classification || finalConfidence === undefined) {
-    throw new Error("The incident has no classification to send");
-  }
-  return { ...incident, classification, finalConfidence };
 }

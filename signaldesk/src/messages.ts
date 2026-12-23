@@ -1,55 +1,77 @@
 import type { WithId } from "mongodb";
-import type { Incident } from "./database.js";
+import { type Incident, type Labels, labelsOf } from "./database.js";
 import type { ActionType } from "./rules.js";
 
 export type Message =
   | { to: "slack"; text: string }
   | { to: "github"; title: string; body: string };
 
-/** What a message needs from an incident. Only a classified incident has a message. */
-export type ClassifiedIncident = Pick<WithId<Incident>, "_id" | "text"> &
-  Required<Pick<Incident, "classification" | "finalConfidence">>;
+/** What a message needs from an incident, which must have a classification or a review. */
+export type MessageIncident = Pick<
+  WithId<Incident>,
+  "_id" | "text" | "classification" | "finalConfidence"
+> & { review?: Labels };
 
 const MAX_TEXT_LENGTH = 3000;
 const MAX_FIRST_LINE_LENGTH = 100;
 
 /** The message that carries out an action. */
-export function actionMessage(type: ActionType, incident: ClassifiedIncident): Message {
+export function actionMessage(type: ActionType, incident: MessageIncident): Message {
   if (type === "slack") return slackMessage(headingOf(incident), incident);
 
-  const { _id, text, classification, finalConfidence } = incident;
+  const { _id, text } = incident;
+  const { category, priority } = requiredLabelsOf(incident);
+  const reason = reasonOf(incident);
   const firstLine = text.trim().split("\n")[0]?.trim() ?? "";
   return {
     to: "github",
     title: `[${headingOf(incident)}] ${shorten(firstLine, MAX_FIRST_LINE_LENGTH)}`,
     body: [
       `SignalDesk incident \`${_id}\``,
-      `Category: ${classification.category}, priority: ${classification.priority}, final confidence: ${finalConfidence}`,
+      `Category: ${category}, priority: ${priority}, ${certaintyOf(incident)}`,
       codeBlock(text),
-      "The LLM's reason:",
-      codeBlock(classification.reason),
+      ...(reason ? ["The LLM's reason:", codeBlock(reason)] : []),
     ].join("\n\n"),
   };
 }
 
 /** Tells reviewers that an uncertain incident is waiting for them. */
-export function reviewNoticeMessage(incident: ClassifiedIncident) {
+export function reviewNoticeMessage(incident: MessageIncident) {
   return slackMessage(`An incident needs review. Suggestion: ${headingOf(incident)}`, incident);
 }
 
-function slackMessage(heading: string, { _id, text, finalConfidence }: ClassifiedIncident) {
+function slackMessage(heading: string, incident: MessageIncident) {
   const lines = [
     heading,
-    `Incident: ${_id}, final confidence: ${finalConfidence}`,
+    `Incident: ${incident._id}, ${certaintyOf(incident)}`,
     "",
     // Quotes everything after it, so that the text can't pose as one of the lines above.
-    `>>> ${escapeForSlack(shorten(text))}`,
+    `>>> ${escapeForSlack(shorten(incident.text))}`,
   ];
   return { to: "slack", text: lines.join("\n") } as const;
 }
 
-function headingOf({ classification }: ClassifiedIncident): string {
-  return `${classification.priority} ${classification.category}`;
+function headingOf(incident: MessageIncident): string {
+  const { category, priority } = requiredLabelsOf(incident);
+  return `${priority} ${category}`;
+}
+
+function requiredLabelsOf(incident: MessageIncident) {
+  const labels = labelsOf(incident);
+  if (!labels) throw new Error("The incident has no classification or review to send");
+  return labels;
+}
+
+function certaintyOf({ review, finalConfidence }: MessageIncident): string {
+  return review ? "reviewed by a person" : `final confidence: ${finalConfidence}`;
+}
+
+/** The LLM's reason, unless a review corrected the classification that it explains. */
+function reasonOf({ review, classification }: MessageIncident): string | undefined {
+  const isCorrected =
+    review &&
+    (review.category !== classification?.category || review.priority !== classification.priority);
+  return isCorrected ? undefined : classification?.reason;
 }
 
 /** Otherwise text such as <!channel> from a customer would notify everyone. */
