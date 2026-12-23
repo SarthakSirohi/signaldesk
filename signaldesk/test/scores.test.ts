@@ -67,3 +67,24 @@ it("counts a failed item as wrong, but leaves it out of the latency", () => {
 it("refuses to score an item that has no result", () => {
   expect(() => calculateScores([item("1", "billing")], [])).toThrow(/no result for 1/i);
 });
+
+it("averages the share of the 5 examples that have the item's category, even for a failed item", () => {
+  const items = [item("1", "billing"), item("2", "auth"), item("3", "auth")];
+  const examples = (...categories: Category[]) =>
+    categories.map((category, index) => ({ id: `ticket-${index}`, category }));
+  const results: ItemResult[] = [
+    { ...answer("1", "bug", "P2", 1), examples: examples("billing", "billing", "bug", "auth", "bug") },
+    { id: "2", latencyMs: 1, error: "Invalid", examples: examples("auth", "auth", "auth", "auth", "auth") },
+    // A search that found only one entry has missed the other four.
+    { ...answer("3", "auth", "P2", 1), examples: examples("auth") },
+  ];
+
+  // (2/5 + 5/5 + 1/5) / 3
+  expect(calculateScores(items, results).recallAt5).toBeCloseTo(1.6 / 3);
+});
+
+it("has no Recall@5 for a method without examples", () => {
+  const scores = calculateScores([item("1", "bug")], [answer("1", "bug", "P2", 1)]);
+
+  expect(scores.recallAt5).toBeUndefined();
+});

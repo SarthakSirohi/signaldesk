@@ -118,6 +118,14 @@ _Avoid_: Sample, example
 One of the 35 dataset tickets used only to choose the threshold.
 _Avoid_: Validation sample, example
 
+**Method**:
+One of the four ways of classifying that the evaluation compares: LLM only, vector RAG, keyword RAG and hybrid RAG. They differ only in how examples are found, if at all.
+_Avoid_: Mode, strategy
+
+**Recall@5**:
+How well a method finds examples: the share of an item's 5 examples that have the item's category, averaged over the items.
+_Avoid_: Search accuracy
+
 **Error template**:
 A pattern from which synthetic error logs are generated.
 _Avoid_: Fingerprint, placeholder text

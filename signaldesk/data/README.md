@@ -7,8 +7,8 @@ Everything here except this file stays on your computer and is not committed.
 | `npm run dataset:download` | Downloads the ticket dataset |
 | `npm run dataset:counts` | Shows how many tickets fall in each category and priority, and which are evaluated |
 | `npm run knowledge:load` | Fills the knowledge base with up to 120 tickets per category, and checks that no evaluation item or near copy is in it. Needs the containers to be running |
-| `npm run evaluate` | Scores the LLM on the 70 test items and saves each result in `results/`. Run it again to continue an interrupted run |
-| `npm run evaluate -- --limit 5` | Scores only the first 5 test items, as a quick check |
+| `npm run evaluate` | Compares the four methods on the 70 test items and saves each result in `results/`. Needs the containers and a filled knowledge base. Run it again to continue an interrupted run |
+| `npm run evaluate -- --limit 5` | Uses only the first 5 test items, as a quick check |
 
 The evaluation uses 105 of these tickets, scored against the dataset's own labels (ADR 0008).
 The same dataset always gives the same 105.

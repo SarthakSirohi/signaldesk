@@ -11,6 +11,12 @@ export interface Scores {
   priorityAccuracy: number;
   /** Over the items that did not fail. Undefined when all of them failed. */
   averageLatencyMs: number | undefined;
+  /**
+   * For each item, the number of its 5 examples that have the item's category, divided by 5. Then
+   * the average over all items. Every category has more than 5 entries, so 5 out of 5 is always
+   * possible. Undefined for a method without examples.
+   */
+  recallAt5: number | undefined;
 }
 
 /** Compares each item's result with its labels. */
@@ -18,7 +24,8 @@ export function calculateScores(items: EvaluationItem[], results: ItemResult[]):
   const scored = items.map(({ id, category, priority }) => {
     const result = results.find((candidate) => candidate.id === id);
     if (!result) throw new Error(`There is no result for ${id}`);
-    return { category, priority, latencyMs: result.latencyMs, answer: result.classification };
+    const { latencyMs, examples, classification: answer } = result;
+    return { category, priority, latencyMs, examples, answer };
   });
   const share = (count: number) => count / scored.length;
 
@@ -38,6 +45,11 @@ export function calculateScores(items: EvaluationItem[], results: ItemResult[]):
     macroF1: average(f1Scores) ?? 0,
     priorityAccuracy: share(scored.filter((item) => item.answer?.priority === item.priority).length),
     averageLatencyMs: average(succeeded.map(({ latencyMs }) => latencyMs)),
+    recallAt5: average(
+      scored.flatMap(({ category, examples }) =>
+        examples ? [examples.filter((example) => example.category === category).length / 5] : [],
+      ),
+    ),
   };
 }
 

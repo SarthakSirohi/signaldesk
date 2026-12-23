@@ -21,6 +21,7 @@ const run: RunDetails = {
   model: "qwen3:4b-instruct",
   requestHash: "abc",
   itemsHash: "def",
+  knowledge: { seedEntries: 645, hash: "ghi" },
   hardware: { cpu: "Any CPU", ramGib: 16, gpu: "Any GPU" },
 };
 const items = ["1", "2", "3"].map(
@@ -32,7 +33,7 @@ const ids = (results: { id: string }[]) => results.map(({ id }) => id);
 describe("saved results", () => {
   it("continue an interrupted run without repeating items", async () => {
     const first = await openResults(file, run);
-    await evaluateItems(items.slice(0, 2), first, async () => bug);
+    await evaluateItems(items.slice(0, 2), first, { classify: async () => bug });
 
     const asked: string[] = [];
     const classify: Classify = async (text) => {
@@ -40,7 +41,7 @@ describe("saved results", () => {
       return bug;
     };
     const second = await openResults(file, run);
-    await evaluateItems(items, second, classify);
+    await evaluateItems(items, second, { classify });
 
     expect(asked).toEqual(["3"]);
     expect(ids(second.results)).toEqual(["1", "2", "3"]);
@@ -54,19 +55,19 @@ describe("saved results", () => {
       return bug;
     };
 
-    await evaluateItems(items, saved, classify);
+    await evaluateItems(items, saved, { classify });
 
     expect(savedBefore).toEqual([0, 1, 2]);
   });
 
   it("lose only the result that was being written during a crash", async () => {
-    await evaluateItems(items.slice(0, 1), await openResults(file, run), async () => bug);
+    await evaluateItems(items.slice(0, 1), await openResults(file, run), { classify: async () => bug });
     await appendFile(file, '{"id":"2","laten');
 
     const reopened = await openResults(file, run);
     expect(ids(reopened.results)).toEqual(["1"]);
 
-    await evaluateItems(items, reopened, async () => bug);
+    await evaluateItems(items, reopened, { classify: async () => bug });
     expect(ids((await openResults(file, run)).results)).toEqual(["1", "2", "3"]);
   });
 
@@ -74,6 +75,7 @@ describe("saved results", () => {
     { model: "llama3.2:latest" },
     { requestHash: "changed" },
     { itemsHash: "changed" },
+    { knowledge: { seedEntries: 645, hash: "changed" } },
     { hardware: { ...run.hardware, gpu: "Another GPU" } },
   ])(
     "can't be continued by a different run: %o",
@@ -98,7 +100,8 @@ describe("evaluateItems", () => {
   it("saves an invalid reply as a failed item and continues", async () => {
     const saved = await openResults(file, run);
 
-    await evaluateItems(items, saved, failsOn2With(new InvalidReplyError("Unknown category")));
+    const classify = failsOn2With(new InvalidReplyError("Unknown category"));
+    await evaluateItems(items, saved, { classify });
 
     expect(ids(saved.results)).toEqual(["1", "2", "3"]);
     expect(saved.results[1]).toMatchObject({ error: "Unknown category" });
@@ -106,9 +109,26 @@ describe("evaluateItems", () => {
 
   it("stops at any other problem, so that the item can be tried again", async () => {
     const saved = await openResults(file, run);
-    const crashed = failsOn2With(new Error("Ollama answered 500"));
+    const classify = failsOn2With(new Error("Ollama answered 500"));
 
-    await expect(evaluateItems(items, saved, crashed)).rejects.toThrow("Ollama answered 500");
+    await expect(evaluateItems(items, saved, { classify })).rejects.toThrow("Ollama answered 500");
     expect(ids(saved.results)).toEqual(["1"]);
+  });
+
+  it("shows the LLM the examples that were found, and saves them, even for an invalid reply", async () => {
+    const saved = await openResults(file, run);
+    const example = { id: "ticket-9", text: "It broke", category: "bug", priority: "P1" } as const;
+    const shown: unknown[] = [];
+    const classify: Classify = async (text, examples) => {
+      shown.push(examples);
+      return failsOn2With(new InvalidReplyError("Unknown category"))(text);
+    };
+
+    await evaluateItems(items, saved, { classify, findExamples: async () => [example] });
+
+    expect(shown).toEqual([[example], [example], [example]]);
+    expect(saved.results.map(({ examples }) => examples)).toEqual(
+      Array(3).fill([{ id: "ticket-9", category: "bug" }]),
+    );
   });
 });

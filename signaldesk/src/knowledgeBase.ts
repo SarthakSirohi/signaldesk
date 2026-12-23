@@ -12,8 +12,49 @@ const MAX_SEARCH_LENGTH = 2000;
 
 const INDEX_TIMEOUT_MS = 60_000;
 
-const VECTOR_INDEX = "by_meaning";
-const KEYWORD_INDEX = "by_keywords";
+// An index can't be changed by creating it again, so give it a new name when its definition changes.
+const VECTOR_INDEX = {
+  name: "vector",
+  type: "vectorSearch",
+  definition: {
+    fields: [
+      {
+        type: "vector",
+        path: "embedding",
+        numDimensions: EMBEDDING_DIMENSIONS,
+        similarity: "cosine",
+      },
+      { type: "filter", path: "origin" },
+    ],
+  },
+};
+const KEYWORD_INDEX = {
+  name: "keyword",
+  type: "search",
+  definition: {
+    mappings: {
+      dynamic: false,
+      fields: {
+        // The English analyzer lets "payments" find "payment".
+        text: { type: "string", analyzer: "lucene.english" },
+        origin: { type: "token" },
+      },
+    },
+  },
+};
+const SEARCH_INDEXES = [VECTOR_INDEX, KEYWORD_INDEX];
+
+/** Everything here that decides which examples are found, so that a change can be noticed. */
+export const SEARCH_SETTINGS = {
+  EXAMPLE_COUNT,
+  RESULTS_PER_SEARCH,
+  MAX_SEARCH_LENGTH,
+  SEARCH_INDEXES,
+};
+
+/** Hybrid merges the results of the other two. */
+export type SearchMethod = "vector" | "keyword" | "hybrid";
+type Origin = KnowledgeEntry["origin"];
 
 export interface KnowledgeEntry {
   /** A seed entry has its ticket's ID. */
@@ -43,35 +84,16 @@ export function knowledgeBase(db: Db): Collection<KnowledgeEntry> {
   return db.collection<KnowledgeEntry>("knowledge_base");
 }
 
-/** Creates the search indexes that are missing, and waits until all of them can be used. */
+/** Creates missing search indexes, removes outdated ones, and waits until all can be used. */
 export async function createSearchIndexes(db: Db): Promise<void> {
   const { collectionName } = knowledgeBase(db);
   const exists = await db.listCollections({ name: collectionName }).hasNext();
   if (!exists) await db.createCollection(collectionName);
 
-  const indexes = await knowledgeBase(db).listSearchIndexes().toArray();
-  const isMissing = (name: string) => !indexes.some((index) => index.name === name);
-
-  if (isMissing(VECTOR_INDEX)) {
-    const vector = {
-      type: "vector",
-      path: "embedding",
-      numDimensions: EMBEDDING_DIMENSIONS,
-      similarity: "cosine",
-    };
-    await knowledgeBase(db).createSearchIndex({
-      name: VECTOR_INDEX,
-      type: "vectorSearch",
-      definition: { fields: [vector] },
-    });
-  }
-  if (isMissing(KEYWORD_INDEX)) {
-    // The English analyzer lets "payments" find "payment".
-    const text = { type: "string", analyzer: "lucene.english" };
-    await knowledgeBase(db).createSearchIndex({
-      name: KEYWORD_INDEX,
-      definition: { mappings: { dynamic: false, fields: { text } } },
-    });
+  const existing = await knowledgeBase(db).listSearchIndexes().toArray();
+  for (const index of SEARCH_INDEXES) {
+    if (existing.some(({ name }) => name === index.name)) continue;
+    await knowledgeBase(db).createSearchIndex(index);
   }
 
   const deadline = Date.now() + INDEX_TIMEOUT_MS;
@@ -79,21 +101,34 @@ export async function createSearchIndexes(db: Db): Promise<void> {
     if (Date.now() > deadline) throw new Error("The search indexes did not become ready in time");
     await sleep(500);
   }
+
+  for (const { name } of existing) {
+    if (SEARCH_INDEXES.some((index) => index.name === name)) continue;
+    await knowledgeBase(db).dropSearchIndex(name);
+  }
 }
 
 async function areIndexesReady(db: Db): Promise<boolean> {
   const indexes = await knowledgeBase(db).listSearchIndexes().toArray();
   // The driver's type lacks the queryable field.
-  return [VECTOR_INDEX, KEYWORD_INDEX].every((name) =>
+  return SEARCH_INDEXES.every(({ name }) =>
     indexes.some((index) => index.name === name && "queryable" in index && index.queryable),
   );
 }
 
-/** Finds up to 5 entries that are most relevant to a text by meaning and keywords together. */
-export async function findExamples(db: Db, embed: Embed, text: string): Promise<Example[]> {
+/**
+ * Finds up to 5 entries that are most relevant to a text. Incidents use hybrid search over all
+ * entries. The evaluation also tries the other methods, and allows only seed entries.
+ */
+export async function findExamples(
+  db: Db,
+  embed: Embed,
+  text: string,
+  { method = "hybrid", origin }: { method?: SearchMethod; origin?: Origin } = {},
+): Promise<Example[]> {
   const rankings = await Promise.all([
-    searchByMeaning(db, await embed(text)),
-    searchByKeywords(db, text),
+    method === "keyword" ? [] : embed(text).then((vector) => searchByMeaning(db, vector, origin)),
+    method === "vector" ? [] : searchByKeywords(db, text, origin),
   ]);
 
   return fuseRankings(rankings, EXAMPLE_COUNT).map(({ _id, text, category, priority }) => ({
@@ -105,22 +140,30 @@ export async function findExamples(db: Db, embed: Embed, text: string): Promise<
 }
 
 /** Vector search. Exact, because the knowledge base is small and results should be repeatable. */
-export function searchByMeaning(db: Db, queryVector: number[]): Promise<FoundEntry[]> {
+export function searchByMeaning(
+  db: Db,
+  queryVector: number[],
+  origin?: Origin,
+): Promise<FoundEntry[]> {
   return search(db, {
     $vectorSearch: {
-      index: VECTOR_INDEX,
+      index: VECTOR_INDEX.name,
       path: "embedding",
       queryVector,
       exact: true,
       limit: RESULTS_PER_SEARCH,
+      ...(origin && { filter: { origin } }),
     },
   });
 }
 
 /** BM25 search: rare words that a text shares with an entry count the most. */
-export function searchByKeywords(db: Db, text: string): Promise<FoundEntry[]> {
-  const query = text.slice(0, MAX_SEARCH_LENGTH);
-  return search(db, { $search: { index: KEYWORD_INDEX, text: { query, path: "text" } } });
+export function searchByKeywords(db: Db, text: string, origin?: Origin): Promise<FoundEntry[]> {
+  const words = { text: { query: text.slice(0, MAX_SEARCH_LENGTH), path: "text" } };
+  const filter = origin ? [{ equals: { path: "origin", value: origin } }] : [];
+  return search(db, {
+    $search: { index: KEYWORD_INDEX.name, compound: { must: [words], filter } },
+  });
 }
 
 function search(db: Db, stage: Document): Promise<FoundEntry[]> {

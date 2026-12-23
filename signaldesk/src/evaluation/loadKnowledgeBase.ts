@@ -1,27 +1,22 @@
-import { fileURLToPath } from "node:url";
 import { MongoClient } from "mongodb";
 import { CATEGORIES } from "../classifier.js";
 import { loadEmbedder } from "../embedder.js";
 import { createSearchIndexes, knowledgeBase } from "../knowledgeBase.js";
 import { readTickets } from "./dataset.js";
 import { selectItems } from "./evaluationItems.js";
-import { readDataset } from "./files.js";
+import { MODEL_FOLDER, MONGODB_URI, readDataset } from "./files.js";
 import { findNearCopies, selectSeedEntries } from "./seedEntries.js";
 
 // Fills the knowledge base with seed entries, replacing any earlier ones.
 // Run it with: npm run knowledge:load
-const mongodbUri =
-  process.env.MONGODB_URI ?? "mongodb://127.0.0.1:27018/signaldesk?directConnection=true";
-const modelFolder = fileURLToPath(new URL("../../data/models", import.meta.url));
-
 const tickets = readTickets(await readDataset());
 const items = selectItems(tickets);
 
 console.log("Selecting tickets and creating their embeddings, which takes a minute or two...");
-const embed = await loadEmbedder(modelFolder);
+const embed = await loadEmbedder(MODEL_FOLDER);
 const entries = await selectSeedEntries(tickets, items, embed);
 
-const mongo = new MongoClient(mongodbUri, { serverSelectionTimeoutMS: 5000 });
+const mongo = new MongoClient(MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
 try {
   const collection = knowledgeBase(mongo.db());
   await createSearchIndexes(mongo.db());

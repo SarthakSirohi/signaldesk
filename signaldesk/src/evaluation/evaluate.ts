@@ -1,89 +1,173 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpus, totalmem } from "node:os";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { MongoClient } from "mongodb";
 import { z } from "zod";
 import { classificationRequest, createClassifier } from "../classifier.js";
+import { loadEmbedder } from "../embedder.js";
+import {
+  type Example,
+  findExamples,
+  knowledgeBase,
+  SEARCH_SETTINGS,
+  type SearchMethod,
+} from "../knowledgeBase.js";
 import { checkOllama, InvalidReplyError } from "../ollama.js";
 import { readTickets } from "./dataset.js";
-import { evaluateItems, withoutResult } from "./evaluateItems.js";
+import { evaluateItems, type MethodSteps, withoutResult } from "./evaluateItems.js";
 import { selectItems } from "./evaluationItems.js";
-import { readDataset } from "./files.js";
-import { openResults } from "./results.js";
+import { MODEL_FOLDER, MONGODB_URI, RESULTS_FOLDER, readDataset } from "./files.js";
+import { openResults, type RunDetails, type SavedResults } from "./results.js";
 import { calculateScores } from "./scores.js";
+import { findNearCopies } from "./seedEntries.js";
 
-// Scores the LLM-only method on the test items. Run it again to continue an interrupted run.
+// Compares the four methods on the test items. Run it again to continue an interrupted run.
 // Run it with: npm run evaluate, or: npm run evaluate -- --limit 5
 const { values } = parseArgs({ options: { limit: { type: "string" } } });
 const limit = z.coerce.number().int().min(1).optional().parse(values.limit);
+
+const METHODS: { name: string; file: string; search?: SearchMethod }[] = [
+  { name: "LLM only", file: "llm-only.jsonl" },
+  { name: "vector RAG", file: "vector-rag.jsonl", search: "vector" },
+  { name: "keyword RAG", file: "keyword-rag.jsonl", search: "keyword" },
+  { name: "hybrid RAG", file: "hybrid-rag.jsonl", search: "hybrid" },
+];
+const WARM_UP_TEXT = "Warm-up: the printer on the second floor is out of paper.";
 
 const config = {
   ollamaUrl: process.env.OLLAMA_URL ?? "http://127.0.0.1:11434",
   ollamaModel: process.env.OLLAMA_MODEL ?? "qwen3:4b-instruct",
 };
-const file = fileURLToPath(new URL("../../data/results/llm-only.jsonl", import.meta.url));
-
-const testItems = selectItems(readTickets(await readDataset())).filter(
-  ({ split }) => split === "test",
-);
+const evaluationItems = selectItems(readTickets(await readDataset()));
+const testItems = evaluationItems.filter(({ split }) => split === "test");
 const items = testItems.slice(0, limit);
 
 const modelDigest = await checkOllama(config);
-// Long enough to be shortened, so that a new length limit changes the hash too.
-const sampleRequest = classificationRequest(config, "x".repeat(100_000));
-const saved = await openResults(file, {
-  method: "LLM only",
-  model: config.ollamaModel,
-  requestHash: hash([modelDigest, sampleRequest]),
-  itemsHash: hash(testItems),
-  hardware: {
-    cpu: cpus()[0]?.model.trim() ?? "unknown",
-    ramGib: Math.round(totalmem() / 1024 ** 3),
-    gpu: readGpu(),
-  },
-});
+const embed = await loadEmbedder(MODEL_FOLDER);
+const classify = createClassifier(config);
+const hardware = {
+  cpu: cpus()[0]?.model.trim() ?? "unknown",
+  ramGib: Math.round(totalmem() / 1024 ** 3),
+  gpu: readGpu(),
+};
 
-const remaining = withoutResult(items, saved);
-if (remaining.length > 0) {
-  console.log(`${items.length - remaining.length} of ${items.length} items are already done`);
-  const classify = createClassifier(config);
+const mongo = new MongoClient(MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
+try {
+  const knowledge = await checkSeedEntries();
+
+  const finished: SavedResults[] = [];
+  for (const { name, file, search } of METHODS) {
+    const run: RunDetails = {
+      method: name,
+      model: config.ollamaModel,
+      requestHash: hashRequest(search),
+      itemsHash: hash(testItems),
+      ...(search && { knowledge }),
+      hardware,
+    };
+    const saved = await openResults(join(RESULTS_FOLDER, file), run);
+    const steps: MethodSteps = { classify };
+    if (search) {
+      const options = { method: search, origin: "seed" } as const;
+      steps.findExamples = (text) => findExamples(mongo.db(), embed, text, options);
+    }
+    await runMethod(saved, steps);
+    finished.push(saved);
+  }
+  showComparison(finished, knowledge.seedEntries);
+} finally {
+  await mongo.close();
+}
+
+/** Stops the evaluation when the knowledge base is empty or holds copies of evaluation items. */
+async function checkSeedEntries() {
+  const entries = await knowledgeBase(mongo.db())
+    .find({ origin: "seed" })
+    .sort({ _id: 1 })
+    .toArray();
+  if (entries.length === 0) {
+    throw new Error("The knowledge base has no seed entries; run: npm run knowledge:load");
+  }
+
+  const { exact, near } = await findNearCopies(entries, evaluationItems, embed);
+  console.log(
+    `Compared ${entries.length} seed entries with ${evaluationItems.length} evaluation items: ` +
+      `${exact.length} exact copies, ${near.length} near copies`,
+  );
+  if (exact.length + near.length > 0) {
+    throw new Error("Evaluation items have leaked into the knowledge base; run: npm run knowledge:load");
+  }
+  return { seedEntries: entries.length, hash: hash(entries) };
+}
+
+async function runMethod(saved: SavedResults, steps: MethodSteps): Promise<void> {
+  const remaining = withoutResult(items, saved).length;
+  console.log(`${saved.run.method}: ${items.length - remaining} of ${items.length} already done`);
+  if (remaining === 0) return;
+
   // The first call also loads the model, so it is not counted in the latency.
   try {
-    await classify("Warm-up: the printer on the second floor is out of paper.");
+    await steps.classify(WARM_UP_TEXT, await steps.findExamples?.(WARM_UP_TEXT));
   } catch (error) {
     // Even an invalid reply has warmed up the model.
     if (!(error instanceof InvalidReplyError)) throw error;
   }
-  await evaluateItems(items, saved, classify);
+  await evaluateItems(items, saved, steps);
 }
 
-const scores = calculateScores(items, saved.results);
-const percent = (share: number) => `${(share * 100).toFixed(1)}%`;
-const latency = scores.averageLatencyMs;
+/** Changes when the model, the prompt or, for a RAG method, the search changes. */
+function hashRequest(search?: SearchMethod): string {
+  // Long enough to be shortened, so that a new length limit changes the hash too.
+  const text = "x".repeat(100_000);
+  if (!search) return hash([modelDigest, classificationRequest(config, text)]);
 
-if (items.length < testItems.length) {
-  console.log(`\nPARTIAL RESULT: only ${items.length} of ${testItems.length} test items`);
+  const example: Example = { id: "any", text, category: "other", priority: "P3" };
+  const request = classificationRequest(config, text, [example]);
+  return hash([modelDigest, request, search, SEARCH_SETTINGS]);
 }
-console.table({
-  Method: saved.run.method,
-  "Test items": items.length,
-  "Failed items (counted as wrong)": scores.failed,
-  Accuracy: percent(scores.accuracy),
-  "Macro-F1": percent(scores.macroF1),
-  "Priority accuracy": percent(scores.priorityAccuracy),
-  "Recall@5": "not applicable (no examples)",
-  "Average latency (without failed items)": latency === undefined ? "unknown" : `${(latency / 1000).toFixed(1)} s`,
-  Model: saved.run.model,
-  CPU: saved.run.hardware.cpu,
-  RAM: `${saved.run.hardware.ramGib} GiB`,
-  GPU: saved.run.hardware.gpu,
-});
-for (const { id, error } of saved.results) {
-  if (error && items.some((item) => item.id === id)) console.log(`Failed: ${id}: ${error}`);
+
+function showComparison(finished: SavedResults[], seedEntries: number): void {
+  const percent = (share: number) => `${(share * 100).toFixed(1)}%`;
+  const rows = finished.map(({ run, results }) => {
+    const scores = calculateScores(items, results);
+    const latency = scores.averageLatencyMs;
+    return [
+      run.method,
+      {
+        Accuracy: percent(scores.accuracy),
+        "Macro-F1": percent(scores.macroF1),
+        "Priority accuracy": percent(scores.priorityAccuracy),
+        "Recall@5": scores.recallAt5 === undefined ? "n/a" : percent(scores.recallAt5),
+        "Average latency": latency === undefined ? "unknown" : `${(latency / 1000).toFixed(1)} s`,
+        Failed: scores.failed,
+      },
+    ];
+  });
+
+  console.log(
+    items.length < testItems.length
+      ? `\nPARTIAL RESULT: only ${items.length} of ${testItems.length} test items`
+      : `\nAll ${testItems.length} test items`,
+  );
+  console.table(Object.fromEntries(rows));
+  for (const { run, results } of finished) {
+    for (const { id, error } of results) {
+      if (error && items.some((item) => item.id === id)) {
+        console.log(`Failed: ${run.method}, ${id}: ${error}`);
+      }
+    }
+  }
+  console.log(`Model: ${config.ollamaModel}, with ${seedEntries} seed entries`);
+  console.log(`Hardware: ${hardware.cpu}, ${hardware.ramGib} GiB RAM, ${hardware.gpu}`);
+  console.log(`
+- Scores show agreement with the dataset's own labels, some of which are wrong (ADR 0008).
+- ${testItems.length} items can't separate methods with similar scores: one item is ${percent(1 / testItems.length)}.
+- Failed items count as wrong, and are left out of the average latency.
+- Recall@5 is the number of an item's 5 examples that have its category, divided by 5, averaged over the items.
+- Results are saved in ${RESULTS_FOLDER}`);
 }
-console.log("Scores show agreement with the dataset's own labels, some of which are wrong (ADR 0008).");
-console.log(`Saved in ${file}`);
 
 function hash(value: unknown): string {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");

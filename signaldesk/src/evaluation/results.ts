@@ -2,6 +2,7 @@ import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { Classification } from "../classifier.js";
+import type { Example } from "../knowledgeBase.js";
 
 export interface RunDetails {
   method: string;
@@ -10,10 +11,17 @@ export interface RunDetails {
   requestHash: string;
   /** Changes with the evaluated items and their labels. */
   itemsHash: string;
+  /** The searched seed entries. Absent for a method without examples. */
+  knowledge?: { seedEntries: number; hash: string };
   hardware: { cpu: string; ramGib: number; gpu: string };
 }
 
-export type ItemResult = { id: string; latencyMs: number } & (
+export type ItemResult = {
+  id: string;
+  latencyMs: number;
+  /** Absent for a method without examples. */
+  examples?: Pick<Example, "id" | "category">[];
+} & (
   | { classification: Classification; error?: undefined }
   | { error: string; classification?: undefined }
 );
@@ -42,8 +50,8 @@ export async function openResults(file: string, run: RunDetails): Promise<SavedR
 
   if (!isDeepStrictEqual(savedRun, run)) {
     throw new Error(
-      `${file} belongs to a different model, prompt, set of items or computer; ` +
-        "move it away to start again",
+      `${file} belongs to a different model, prompt, search, knowledge base, ` +
+        "set of items or computer; move it away to start again",
     );
   }
 

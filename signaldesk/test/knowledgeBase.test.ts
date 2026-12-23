@@ -81,4 +81,32 @@ describe("with entries", () => {
       await expect(findExamples(db, embed, text)).resolves.toBeInstanceOf(Array);
     },
   );
+
+  describe("when a review entry is the best match", () => {
+    const text = "Refund for the duplicate payment on my card";
+
+    beforeAll(async () => {
+      const review: KnowledgeEntry = { ...(await entry("review", text)), origin: "review" };
+      await knowledgeBase(db).insertOne(review);
+      await vi.waitFor(
+        async () => {
+          expect(idsOf(await searchByMeaning(db, await embed(text)))).toContain("review");
+          expect(idsOf(await searchByKeywords(db, text))).toContain("review");
+        },
+        { timeout: 50_000, interval: 250 },
+      );
+    }, 60_000);
+
+    it.each(["vector", "keyword", "hybrid"] as const)(
+      "%s search finds it for an incident, but never when only seed entries are allowed",
+      async (method) => {
+        const all = await findExamples(db, embed, text, { method });
+        const seedOnly = await findExamples(db, embed, text, { method, origin: "seed" });
+
+        expect(all.map(({ id }) => id)).toContain("review");
+        expect(seedOnly.map(({ id }) => id)).toContain("payment");
+        expect(seedOnly.map(({ id }) => id)).not.toContain("review");
+      },
+    );
+  });
 });
