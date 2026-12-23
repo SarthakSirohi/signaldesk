@@ -1,8 +1,12 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
+export const CATEGORIES = ["billing", "auth", "bug", "outage", "feature_request", "other"] as const;
+export type Category = (typeof CATEGORIES)[number];
+export type Priority = "P0" | "P1" | "P2" | "P3";
+
 export interface Classification {
-  category: "billing" | "auth" | "bug" | "outage" | "feature_request" | "other";
-  priority: "P0" | "P1" | "P2" | "P3";
+  category: Category;
+  priority: Priority;
   llmConfidence: number;
   reason: string;
 }
