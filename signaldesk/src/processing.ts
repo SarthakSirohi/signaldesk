@@ -20,7 +20,6 @@ export async function processNextIncident(
   classify: Classify,
   getNow = () => new Date(),
 ): Promise<ProcessedIncident | null> {
-  await failAbandonedIncidents(db, getNow());
   const incident = await claimIncident(db, getNow());
   if (!incident) return null;
 
@@ -39,16 +38,32 @@ export async function processNextIncident(
 }
 
 /** Claims the incident that has waited longest, or returns null when none can be claimed. */
-export function claimIncident(db: Db, now: Date): Promise<WithId<Incident> | null> {
+export async function claimIncident(db: Db, now: Date): Promise<WithId<Incident> | null> {
+  await releaseExpiredClaims(db, now);
+
   return incidents(db).findOneAndUpdate(
-    // A PROCESSING incident is claimable once its lock expires, because its worker has stopped.
-    { status: { $in: ["NEW", "PROCESSING"] }, claimableAt: { $lte: now }, tries: { $lt: MAX_TRIES } },
+    { status: "NEW", claimableAt: { $lte: now } },
     {
       // Counted now, so that an incident which crashes the worker still runs out of tries.
       $inc: { tries: 1 },
       $set: { status: "PROCESSING", claimableAt: new Date(now.getTime() + LOCK_MS) },
     },
     { sort: { claimableAt: 1 }, returnDocument: "after" },
+  );
+}
+
+/** Ends claims whose lock has expired, usually because the worker crashed. */
+async function releaseExpiredClaims(db: Db, now: Date): Promise<void> {
+  const expired = { status: "PROCESSING", claimableAt: { $lte: now } } as const;
+  const lastError = "No result was saved before the lock expired";
+
+  await incidents(db).updateMany(
+    { ...expired, tries: { $gte: MAX_TRIES } },
+    { $set: { status: "FAILED", lastError }, $unset: { claimableAt: "" } },
+  );
+  await incidents(db).updateMany(
+    { ...expired, tries: { $lt: MAX_TRIES } },
+    { $set: { status: "NEW", lastError } },
   );
 }
 
@@ -61,21 +76,22 @@ async function recordFailure(
   const error = cause instanceof Error ? cause.message : String(cause);
   const retryDelay = RETRY_DELAYS_MS[incident.tries - 1];
 
-  const saved = await finishClaim(
-    db,
-    incident,
-    retryDelay === undefined
-      ? { $set: { status: "FAILED", lastError: error }, $unset: { claimableAt: "" } }
-      : {
-          $set: {
-            status: "NEW",
-            lastError: error,
-            claimableAt: new Date(now.getTime() + retryDelay),
-          },
-        },
-  );
-  if (!saved) return { incident, outcome: "lock lost", error };
-  return { incident, outcome: retryDelay === undefined ? "failed" : "will retry", error };
+  let saved: boolean;
+  let outcome: ProcessedIncident["outcome"];
+  if (retryDelay === undefined) {
+    outcome = "failed";
+    saved = await finishClaim(db, incident, {
+      $set: { status: "FAILED", lastError: error },
+      $unset: { claimableAt: "" },
+    });
+  } else {
+    outcome = "will retry";
+    const claimableAt = new Date(now.getTime() + retryDelay);
+    saved = await finishClaim(db, incident, {
+      $set: { status: "NEW", lastError: error, claimableAt },
+    });
+  }
+  return { incident, outcome: saved ? outcome : "lock lost", error };
 }
 
 /** Saves the end of a try, unless another worker has claimed the incident since. */
@@ -87,15 +103,4 @@ async function finishClaim(
   // Every claim raises tries, so an unchanged number means that the claim is still ours.
   const result = await incidents(db).updateOne({ _id, tries, status: "PROCESSING" }, update);
   return result.matchedCount === 1;
-}
-
-/** Marks incidents FAILED when their worker crashed during the last try. */
-async function failAbandonedIncidents(db: Db, now: Date): Promise<void> {
-  await incidents(db).updateMany(
-    { status: "PROCESSING", claimableAt: { $lte: now }, tries: { $gte: MAX_TRIES } },
-    {
-      $set: { status: "FAILED", lastError: "The worker stopped before finishing the last try" },
-      $unset: { claimableAt: "" },
-    },
-  );
 }

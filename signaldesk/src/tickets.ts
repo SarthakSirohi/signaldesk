@@ -1,6 +1,6 @@
 import type { Db } from "mongodb";
 import { z } from "zod";
-import { incidents, isDuplicateKey } from "./database.js";
+import { incidents, isDuplicateKey, newIncidentFields } from "./database.js";
 
 const requiredText = z.string("must be text").regex(/\S/, "must not be blank");
 
@@ -24,15 +24,12 @@ export async function createTicketIncident(db: Db, ticket: Ticket, now: Date): P
       { fingerprint: id, isOpen: true },
       {
         $setOnInsert: {
-          status: "NEW",
+          ...newIncidentFields(now),
           source: "ticket",
           text: `${subject}\n\n${body}`,
           ticket,
           count: 1,
-          firstSeenAt: now,
           lastSeenAt: now,
-          tries: 0,
-          claimableAt: now,
         },
       },
       { upsert: true },

@@ -8,8 +8,8 @@ import { getHealth } from "./health.js";
 import { startIntake } from "./intake.js";
 import { processNextIncident } from "./processing.js";
 
-const LOOP_INTERVAL_MS = 30_000;
-const IDLE_MS = 1000;
+const HEALTH_INTERVAL_MS = 30_000;
+const CLAIM_INTERVAL_MS = 1000;
 
 const config = loadConfig(process.env);
 // Without a database, give up well within the 15 s that Compose allows for a clean shutdown.
@@ -39,7 +39,7 @@ while (!stopping.signal.aborted) {
     console.error("Could not close quiet incidents, will try again:", error);
   }
 
-  await sleep(LOOP_INTERVAL_MS, undefined, { signal: stopping.signal }).catch(() => {});
+  await sleep(HEALTH_INTERVAL_MS, undefined, { signal: stopping.signal }).catch(() => {});
 }
 
 await intake.disconnect();
@@ -58,9 +58,9 @@ async function processIncidents(): Promise<void> {
         continue;
       }
     } catch (error) {
-      // Usually the database is down. A claimed incident is picked up again when its lock expires.
+      // Usually the database is down. A claimed incident can be claimed again when its lock expires.
       console.error("Could not process incidents, will try again:", error);
     }
-    await sleep(IDLE_MS, undefined, { signal: stopping.signal }).catch(() => {});
+    await sleep(CLAIM_INTERVAL_MS, undefined, { signal: stopping.signal }).catch(() => {});
   }
 }

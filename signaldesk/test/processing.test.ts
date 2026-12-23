@@ -12,6 +12,7 @@ const onlyIncident = async () => (await incidents(db).find().toArray())[0];
 const start = new Date("2026-12-23T10:00:00Z");
 const later = (seconds: number) => new Date(start.getTime() + seconds * 1000);
 const LOCK_SECONDS = 5 * 60;
+const LOCK_EXPIRED = "No result was saved before the lock expired";
 
 const diskFull = { machine: "web-1", text: "Disk full" };
 const chargedTwice = { id: "ticket-1", subject: "Charged twice", body: "Please refund me." };
@@ -58,6 +59,15 @@ describe("claimIncident", () => {
 
     expect(await claimIncident(db, later(LOCK_SECONDS - 1))).toBeNull();
     expect(await claimIncident(db, later(LOCK_SECONDS))).toMatchObject({ tries: 2 });
+  });
+
+  it("shows a crash as the last error once the lock has expired", async () => {
+    await groupErrorLog(db, diskFull, start);
+    await claimIncident(db, start);
+
+    await claimIncident(db, later(LOCK_SECONDS));
+
+    expect(await onlyIncident()).toMatchObject({ status: "PROCESSING", lastError: LOCK_EXPIRED });
   });
 
   it("claims a closed incident, because closing says nothing about triage", async () => {
@@ -142,26 +152,58 @@ describe("processNextIncident", () => {
     expect(await onlyIncident()).toMatchObject({
       status: "FAILED",
       tries: 4,
-      lastError: "The worker stopped before finishing the last try",
+      lastError: LOCK_EXPIRED,
     });
   });
 
-  it.each([
+  describe.each([
     ["result", succeeds],
     ["failure", fails],
-  ])("ignores the %s of a worker that lost its lock", async (_kind, lateAnswer) => {
-    await groupErrorLog(db, diskFull, start);
-    const newer = { ...outage, reason: "The newer result" };
-    // While the first worker is still classifying, its lock expires and a second one finishes.
-    const overtaken: Classify = async (text) => {
-      await processNextIncident(db, async () => newer, at(LOCK_SECONDS));
-      return lateAnswer(text);
-    };
+  ])("when a worker that lost its lock has a late %s", (_kind, lateAnswer) => {
+    it("keeps the newer result", async () => {
+      await groupErrorLog(db, diskFull, start);
+      const newer = { ...outage, reason: "The newer result" };
+      const overtaken: Classify = async (text) => {
+        await processNextIncident(db, async () => newer, at(LOCK_SECONDS));
+        return lateAnswer(text);
+      };
 
-    await processNextIncident(db, overtaken, at(0));
+      expect(await processNextIncident(db, overtaken, at(0))).toMatchObject({
+        outcome: "lock lost",
+      });
+      expect(await onlyIncident()).toMatchObject({
+        status: "DONE",
+        tries: 2,
+        classification: newer,
+        lastError: LOCK_EXPIRED,
+      });
+    });
 
-    const incident = await onlyIncident();
-    expect(incident).toMatchObject({ status: "DONE", tries: 2, classification: newer });
-    expect(incident).not.toHaveProperty("lastError");
+    it("does not end the claim of a second worker that is still busy", async () => {
+      await groupErrorLog(db, diskFull, start);
+      const overtaken: Classify = async (text) => {
+        await claimIncident(db, later(LOCK_SECONDS));
+        return lateAnswer(text);
+      };
+
+      expect(await processNextIncident(db, overtaken, at(0))).toMatchObject({
+        outcome: "lock lost",
+      });
+      expect(await onlyIncident()).toMatchObject({ status: "PROCESSING", tries: 2 });
+    });
+
+    it("leaves an incident that ran out of tries FAILED", async () => {
+      await groupErrorLog(db, diskFull, start);
+      for (const tries of [0, 1, 2]) await claimIncident(db, later(tries * LOCK_SECONDS));
+      const overtaken: Classify = async (text) => {
+        await claimIncident(db, later(4 * LOCK_SECONDS));
+        return lateAnswer(text);
+      };
+
+      expect(await processNextIncident(db, overtaken, at(3 * LOCK_SECONDS))).toMatchObject({
+        outcome: "lock lost",
+      });
+      expect(await onlyIncident()).toMatchObject({ status: "FAILED", lastError: LOCK_EXPIRED });
+    });
   });
 });

@@ -1,5 +1,5 @@
 import type { Db } from "mongodb";
-import { incidents, isDuplicateKey } from "./database.js";
+import { incidents, isDuplicateKey, newIncidentFields } from "./database.js";
 import { fingerprintErrorLog } from "./fingerprint.js";
 
 export interface ErrorLog {
@@ -19,14 +19,7 @@ export async function groupErrorLog(db: Db, log: ErrorLog, now: Date): Promise<v
       {
         $inc: { count: 1 },
         $max: { lastSeenAt: now },
-        $setOnInsert: {
-          status: "NEW",
-          source: log.machine,
-          text: log.text,
-          firstSeenAt: now,
-          tries: 0,
-          claimableAt: now,
-        },
+        $setOnInsert: { ...newIncidentFields(now), source: log.machine, text: log.text },
       },
       { upsert: true },
     );

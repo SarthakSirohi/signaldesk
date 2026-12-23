@@ -41,6 +41,11 @@ export function incidents(db: Db): Collection<Incident> {
   return db.collection<Incident>("incidents");
 }
 
+/** The fields that every new incident starts with, ready to be claimed at once. */
+export function newIncidentFields(now: Date) {
+  return { status: "NEW", firstSeenAt: now, tries: 0, claimableAt: now } as const;
+}
+
 /** Whether a write failed because an open incident with that fingerprint already exists. */
 export function isDuplicateKey(error: unknown): boolean {
   return error instanceof MongoServerError && error.code === 11000;
