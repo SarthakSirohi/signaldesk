@@ -1,0 +1,1369 @@
+{
+ "recordedAt": "2026-12-29T22:27:47.921Z",
+ "health": {
+  "status": "ok",
+  "dependencies": {
+   "mongodb": {
+    "status": "available"
+   },
+   "kafka": {
+    "status": "available"
+   },
+   "ollama": {
+    "status": "available"
+   }
+  }
+ },
+ "incidents": [
+  {
+   "id": "6b34334e29d0008df8c467e5",
+   "ticket": {
+    "id": "00000000-0000-4000-8000-000000000016",
+    "body": "Just wanted to say that your support team solved my problem very quickly yesterday.",
+    "subject": "Thanks!"
+   },
+   "count": 1,
+   "fingerprint": "00000000-0000-4000-8000-000000000016",
+   "firstSeenAt": "2026-12-29T22:20:16.903Z",
+   "isOpen": true,
+   "lastSeenAt": "2026-12-29T22:20:16.903Z",
+   "source": "ticket",
+   "status": "NEEDS_REVIEW",
+   "text": "Thanks!\n\nJust wanted to say that your support team solved my problem very quickly yesterday.",
+   "tries": 1,
+   "agreement": 0,
+   "classification": {
+    "reason": "The incident is a positive feedback about a past resolution, not a problem or issue requiring action.",
+    "category": "other",
+    "priority": "P3",
+    "llmConfidence": 0.99
+   },
+   "finalConfidence": 0.495,
+   "reviewNotice": {
+    "tries": 1,
+    "isMock": true,
+    "sentAt": "2026-12-29T22:27:47.904Z"
+   },
+   "examples": [
+    {
+     "id": "ticket-5016",
+     "category": "billing",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-17093",
+     "category": "outage",
+     "priority": "P3"
+    },
+    {
+     "id": "ticket-693",
+     "category": "billing",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-11912",
+     "category": "outage",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-28396",
+     "category": "auth",
+     "priority": "P1"
+    }
+   ]
+  },
+  {
+   "id": "6b34334e29d0008df8c467e4",
+   "ticket": {
+    "id": "00000000-0000-4000-8000-000000000015",
+    "body": "Someone who left last month can still open our shared folders. Please remove that access at once.",
+    "subject": "Former employee still has access"
+   },
+   "count": 1,
+   "fingerprint": "00000000-0000-4000-8000-000000000015",
+   "firstSeenAt": "2026-12-29T22:17:16.903Z",
+   "isOpen": true,
+   "lastSeenAt": "2026-12-29T22:17:16.903Z",
+   "source": "ticket",
+   "status": "NEEDS_REVIEW",
+   "text": "Former employee still has access\n\nSomeone who left last month can still open our shared folders. Please remove that access at once.",
+   "tries": 1,
+   "agreement": 0.6,
+   "classification": {
+    "reason": "A former employee still has access to sensitive shared folders, which is a critical security and access control issue that could lead to data exposure.",
+    "category": "auth",
+    "priority": "P1",
+    "llmConfidence": 0.98
+   },
+   "finalConfidence": 0.79,
+   "reviewNotice": {
+    "tries": 1,
+    "isMock": true,
+    "sentAt": "2026-12-29T22:27:47.891Z"
+   },
+   "examples": [
+    {
+     "id": "ticket-14428",
+     "category": "billing",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-4381",
+     "category": "auth",
+     "priority": "P3"
+    },
+    {
+     "id": "ticket-21957",
+     "category": "auth",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-4710",
+     "category": "outage",
+     "priority": "P3"
+    },
+    {
+     "id": "ticket-5431",
+     "category": "auth",
+     "priority": "P1"
+    }
+   ]
+  },
+  {
+   "id": "6b34334e29d0008df8c467d5",
+   "fingerprint": "8b7da23a7015e586bb1fcd2c30b97b9b819a275bcef11a20ace028f08c03953c",
+   "isOpen": true,
+   "count": 2,
+   "firstSeenAt": "2026-12-29T22:13:16.903Z",
+   "lastSeenAt": "2026-12-29T22:13:20.903Z",
+   "source": "billing-worker-1",
+   "status": "DONE",
+   "text": "Subscription 6186d1e6eb41 renewed twice in the same billing period",
+   "tries": 1,
+   "actionTries": 1,
+   "actions": [
+    {
+     "type": "slack",
+     "isMock": true,
+     "sentAt": "2026-12-29T22:27:47.719Z"
+    }
+   ],
+   "agreement": 1,
+   "classification": {
+    "reason": "The incident describes a duplicate charge for the same subscription in a billing period, which directly impacts payment accuracy and user trust, indicating a critical billing issue.",
+    "category": "billing",
+    "priority": "P1",
+    "llmConfidence": 0.999
+   },
+   "finalConfidence": 0.9995,
+   "examples": [
+    {
+     "id": "ticket-21178",
+     "category": "billing",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-20949",
+     "category": "billing",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-14174",
+     "category": "billing",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-23524",
+     "category": "billing",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-21332",
+     "category": "billing",
+     "priority": "P2"
+    }
+   ]
+  },
+  {
+   "id": "6b34334e29d0008df8c467e3",
+   "ticket": {
+    "id": "00000000-0000-4000-8000-000000000014",
+    "body": "Your status page says everything works, but our site has shown error 503 for twenty minutes now.",
+    "subject": "Website down again"
+   },
+   "count": 1,
+   "fingerprint": "00000000-0000-4000-8000-000000000014",
+   "firstSeenAt": "2026-12-29T22:11:16.903Z",
+   "isOpen": true,
+   "lastSeenAt": "2026-12-29T22:11:16.903Z",
+   "source": "ticket",
+   "status": "DONE",
+   "text": "Website down again\n\nYour status page says everything works, but our site has shown error 503 for twenty minutes now.",
+   "tries": 1,
+   "actionTries": 1,
+   "actions": [
+    {
+     "type": "slack",
+     "isMock": true,
+     "sentAt": "2026-12-29T22:27:47.698Z"
+    }
+   ],
+   "agreement": 1,
+   "classification": {
+    "reason": "The website is showing a 503 error for twenty minutes, indicating a service is down despite the status page claiming normal operation, which blocks users from accessing the service.",
+    "category": "outage",
+    "priority": "P1",
+    "llmConfidence": 0.99
+   },
+   "finalConfidence": 0.995,
+   "examples": [
+    {
+     "id": "ticket-27257",
+     "category": "outage",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-11392",
+     "category": "outage",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-656",
+     "category": "outage",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-7401",
+     "category": "outage",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-22122",
+     "category": "outage",
+     "priority": "P1"
+    }
+   ]
+  },
+  {
+   "id": "6b34334e29d0008df8c467e2",
+   "ticket": {
+    "id": "00000000-0000-4000-8000-000000000013",
+    "body": "We may not need the service over the summer. Is it better to cancel, or can we pause and keep our data?",
+    "subject": "Cancel or pause?"
+   },
+   "count": 1,
+   "fingerprint": "00000000-0000-4000-8000-000000000013",
+   "firstSeenAt": "2026-12-29T22:09:16.903Z",
+   "isOpen": true,
+   "lastSeenAt": "2026-12-29T22:09:16.903Z",
+   "source": "ticket",
+   "status": "NEEDS_REVIEW",
+   "text": "Cancel or pause?\n\nWe may not need the service over the summer. Is it better to cancel, or can we pause and keep our data?",
+   "tries": 1,
+   "agreement": 0,
+   "classification": {
+    "reason": "The incident asks about a service option (pause vs. cancel) and data retention, which is a request for a new feature or option, not a functional failure or outage.",
+    "category": "feature_request",
+    "priority": "P3",
+    "llmConfidence": 0.98
+   },
+   "finalConfidence": 0.49,
+   "reviewNotice": {
+    "tries": 1,
+    "isMock": true,
+    "sentAt": "2026-12-29T22:27:47.878Z"
+   },
+   "examples": [
+    {
+     "id": "ticket-9773",
+     "category": "outage",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-2633",
+     "category": "outage",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-656",
+     "category": "outage",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-6093",
+     "category": "billing",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-7",
+     "category": "outage",
+     "priority": "P1"
+    }
+   ]
+  },
+  {
+   "id": "6b34334e29d0008df8c467d4",
+   "isOpen": true,
+   "fingerprint": "10d802f8d8a8d830964fa9d1fcc7850b88513f6ea1aa6d8a2440fedd08f8c81e",
+   "count": 3,
+   "firstSeenAt": "2026-12-29T22:06:16.903Z",
+   "lastSeenAt": "2026-12-29T22:06:24.903Z",
+   "source": "reports-worker-1",
+   "status": "NEEDS_REVIEW",
+   "text": "TypeError: Cannot read properties of undefined (reading 'total') at buildReport (report.js:1875)",
+   "tries": 1,
+   "agreement": 0.6,
+   "classification": {
+    "reason": "The error occurs during report building, indicating a functional issue but the service remains operational, which fits a bug with medium impact.",
+    "category": "bug",
+    "priority": "P2",
+    "llmConfidence": 0.98
+   },
+   "finalConfidence": 0.79,
+   "reviewNotice": {
+    "tries": 1,
+    "isMock": true,
+    "sentAt": "2026-12-29T22:27:47.864Z"
+   },
+   "examples": [
+    {
+     "id": "ticket-22763",
+     "category": "bug",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-157",
+     "category": "auth",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-14541",
+     "category": "bug",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-1333",
+     "category": "billing",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-20322",
+     "category": "bug",
+     "priority": "P2"
+    }
+   ]
+  },
+  {
+   "id": "6b34334e29d0008df8c467e1",
+   "ticket": {
+    "id": "00000000-0000-4000-8000-000000000012",
+    "body": "On my tablet the app closes as soon as I choose a photo. It happens every time since the last update.",
+    "subject": "App crashes when I attach a photo"
+   },
+   "count": 1,
+   "fingerprint": "00000000-0000-4000-8000-000000000012",
+   "firstSeenAt": "2026-12-29T22:03:16.903Z",
+   "isOpen": true,
+   "lastSeenAt": "2026-12-29T22:03:16.903Z",
+   "source": "ticket",
+   "status": "DONE",
+   "text": "App crashes when I attach a photo\n\nOn my tablet the app closes as soon as I choose a photo. It happens every time since the last update.",
+   "tries": 1,
+   "actionTries": 1,
+   "actions": [
+    {
+     "type": "github_issue",
+     "isMock": true,
+     "sentAt": "2026-12-29T22:27:47.679Z"
+    }
+   ],
+   "agreement": 0.8,
+   "classification": {
+    "reason": "The app crashes during a specific action (attaching a photo), indicating a functional failure, but the service remains otherwise operational.",
+    "category": "bug",
+    "priority": "P2",
+    "llmConfidence": 0.98
+   },
+   "finalConfidence": 0.89,
+   "examples": [
+    {
+     "id": "ticket-13184",
+     "category": "bug",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-24743",
+     "category": "bug",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-25163",
+     "category": "feature_request",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-23289",
+     "category": "bug",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-16881",
+     "category": "bug",
+     "priority": "P2"
+    }
+   ]
+  },
+  {
+   "id": "6b34334e29d0008df8c467e0",
+   "ticket": {
+    "id": "00000000-0000-4000-8000-000000000011",
+    "body": "Please let us sync the project calendar with Outlook. At the moment we copy every date by hand.",
+    "subject": "Calendar sync with Outlook"
+   },
+   "count": 1,
+   "fingerprint": "00000000-0000-4000-8000-000000000011",
+   "firstSeenAt": "2026-12-29T22:00:16.903Z",
+   "isOpen": true,
+   "lastSeenAt": "2026-12-29T22:00:16.903Z",
+   "source": "ticket",
+   "status": "NEEDS_REVIEW",
+   "text": "Calendar sync with Outlook\n\nPlease let us sync the project calendar with Outlook. At the moment we copy every date by hand.",
+   "tries": 1,
+   "agreement": 0.2,
+   "classification": {
+    "reason": "The incident requests a new functionality to automatically sync a project calendar with Outlook, which is a significant improvement over manual copying, and affects workflow efficiency.",
+    "category": "feature_request",
+    "priority": "P1",
+    "llmConfidence": 0.98
+   },
+   "finalConfidence": 0.59,
+   "reviewNotice": {
+    "tries": 1,
+    "isMock": true,
+    "sentAt": "2026-12-29T22:27:47.851Z"
+   },
+   "examples": [
+    {
+     "id": "ticket-24305",
+     "category": "bug",
+     "priority": "P3"
+    },
+    {
+     "id": "ticket-53",
+     "category": "feature_request",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-12757",
+     "category": "bug",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-24845",
+     "category": "bug",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-11584",
+     "category": "bug",
+     "priority": "P2"
+    }
+   ]
+  },
+  {
+   "id": "6b34334d29d0008df8c467d3",
+   "isOpen": true,
+   "fingerprint": "1bf1eef4057c3b2d2cffcecf90ca36c0cdd84f2ef97e5e48d9f7e06f0a1c3c66",
+   "count": 22,
+   "firstSeenAt": "2026-12-29T21:58:16.903Z",
+   "lastSeenAt": "2026-12-29T21:59:40.903Z",
+   "source": "storage-1",
+   "status": "NEEDS_REVIEW",
+   "text": "Object storage cluster lost quorum: 2 of 3 nodes unreachable, write a9f44bf6ad5d is blocked",
+   "tries": 1,
+   "agreement": 0.4,
+   "classification": {
+    "reason": "The system is down and cannot accept writes, blocking critical operations, which affects service availability for users.",
+    "category": "outage",
+    "priority": "P0",
+    "llmConfidence": 0.98
+   },
+   "finalConfidence": 0.69,
+   "reviewNotice": {
+    "tries": 1,
+    "isMock": true,
+    "sentAt": "2026-12-29T22:27:47.833Z"
+   },
+   "examples": [
+    {
+     "id": "ticket-12767",
+     "category": "bug",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-1794",
+     "category": "other",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-14093",
+     "category": "outage",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-14031",
+     "category": "feature_request",
+     "priority": "P3"
+    },
+    {
+     "id": "ticket-26764",
+     "category": "outage",
+     "priority": "P2"
+    }
+   ]
+  },
+  {
+   "id": "6b34334e29d0008df8c467df",
+   "ticket": {
+    "id": "00000000-0000-4000-8000-000000000010",
+    "body": "The numbers I see today are not the ones I saw yesterday. Can somebody have a look?",
+    "subject": "Something is off with my account"
+   },
+   "count": 1,
+   "fingerprint": "00000000-0000-4000-8000-000000000010",
+   "firstSeenAt": "2026-12-29T21:56:16.903Z",
+   "isOpen": true,
+   "lastSeenAt": "2026-12-29T21:56:16.903Z",
+   "source": "ticket",
+   "status": "DONE",
+   "text": "Something is off with my account\n\nThe numbers I see today are not the ones I saw yesterday. Can somebody have a look?",
+   "tries": 1,
+   "actionTries": 1,
+   "actions": [
+    {
+     "type": "slack",
+     "isMock": true,
+     "sentAt": "2026-12-29T22:27:47.660Z"
+    }
+   ],
+   "agreement": 1,
+   "classification": {
+    "reason": "The incident describes a discrepancy in account numbers over time, which is indicative of billing data inconsistency, and such changes affect user trust and accuracy in payment records.",
+    "category": "billing",
+    "priority": "P1",
+    "llmConfidence": 0.98
+   },
+   "finalConfidence": 0.99,
+   "examples": [
+    {
+     "id": "ticket-172",
+     "category": "billing",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-12458",
+     "category": "billing",
+     "priority": "P3"
+    },
+    {
+     "id": "ticket-693",
+     "category": "billing",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-24532",
+     "category": "billing",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-21078",
+     "category": "billing",
+     "priority": "P3"
+    }
+   ]
+  },
+  {
+   "id": "6b34334e29d0008df8c467de",
+   "ticket": {
+    "id": "00000000-0000-4000-8000-000000000009",
+    "body": "I have asked for a new password four times today. No mail arrives, and it is not in spam either.",
+    "subject": "Password reset mail never arrives"
+   },
+   "count": 1,
+   "fingerprint": "00000000-0000-4000-8000-000000000009",
+   "firstSeenAt": "2026-12-29T21:54:16.903Z",
+   "isOpen": true,
+   "lastSeenAt": "2026-12-29T21:54:16.903Z",
+   "source": "ticket",
+   "status": "DONE",
+   "text": "Password reset mail never arrives\n\nI have asked for a new password four times today. No mail arrives, and it is not in spam either.",
+   "tries": 1,
+   "actions": [],
+   "agreement": 1,
+   "classification": {
+    "reason": "The incident involves a failure in password reset functionality, which is directly related to user authentication and account access.",
+    "category": "auth",
+    "priority": "P2",
+    "llmConfidence": 0.98
+   },
+   "finalConfidence": 0.99,
+   "examples": [
+    {
+     "id": "ticket-23845",
+     "category": "auth",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-3072",
+     "category": "auth",
+     "priority": "P3"
+    },
+    {
+     "id": "ticket-20903",
+     "category": "auth",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-15307",
+     "category": "auth",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-8444",
+     "category": "auth",
+     "priority": "P2"
+    }
+   ]
+  },
+  {
+   "id": "6b34334d29d0008df8c467d2",
+   "isOpen": true,
+   "fingerprint": "a3c16a216b9812fc107e9b00a44775b2883cca3f81523e441682f58d55d30f3b",
+   "count": 1,
+   "firstSeenAt": "2026-12-29T21:51:16.903Z",
+   "lastSeenAt": "2026-12-29T21:51:16.903Z",
+   "source": "search-api-1",
+   "status": "DONE",
+   "text": "Search returned 0 results for a query that matched 7343 documents before the last index rebuild",
+   "tries": 1,
+   "actionTries": 1,
+   "actions": [
+    {
+     "type": "github_issue",
+     "isMock": true,
+     "sentAt": "2026-12-29T22:27:47.639Z"
+    }
+   ],
+   "agreement": 0.8,
+   "classification": {
+    "reason": "The search functionality is not returning results despite matching previous documents, indicating a functional issue in retrieval, but the service remains operational and users are not blocked.",
+    "category": "bug",
+    "priority": "P2",
+    "llmConfidence": 0.98
+   },
+   "finalConfidence": 0.89,
+   "examples": [
+    {
+     "id": "ticket-15573",
+     "category": "outage",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-14541",
+     "category": "bug",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-28556",
+     "category": "bug",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-19997",
+     "category": "bug",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-17431",
+     "category": "bug",
+     "priority": "P1"
+    }
+   ]
+  },
+  {
+   "id": "6b34334e29d0008df8c467dd",
+   "ticket": {
+    "id": "00000000-0000-4000-8000-000000000008",
+    "body": "We are hiring twelve people in spring and would like to know which training you offer and in which languages.",
+    "subject": "Do you offer training for new teams?"
+   },
+   "count": 1,
+   "fingerprint": "00000000-0000-4000-8000-000000000008",
+   "firstSeenAt": "2026-12-29T21:49:16.903Z",
+   "isOpen": true,
+   "lastSeenAt": "2026-12-29T21:49:16.903Z",
+   "source": "ticket",
+   "status": "NEEDS_REVIEW",
+   "text": "Do you offer training for new teams?\n\nWe are hiring twelve people in spring and would like to know which training you offer and in which languages.",
+   "tries": 1,
+   "agreement": 0.6,
+   "classification": {
+    "reason": "The incident is a general inquiry about available training programs and languages, which does not affect system functionality or user access, and is not a critical issue.",
+    "category": "other",
+    "priority": "P2",
+    "llmConfidence": 0.98
+   },
+   "finalConfidence": 0.79,
+   "reviewNotice": {
+    "tries": 1,
+    "isMock": true,
+    "sentAt": "2026-12-29T22:27:47.819Z"
+   },
+   "examples": [
+    {
+     "id": "ticket-12874",
+     "category": "other",
+     "priority": "P3"
+    },
+    {
+     "id": "ticket-6419",
+     "category": "other",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-112",
+     "category": "other",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-19840",
+     "category": "feature_request",
+     "priority": "P3"
+    },
+    {
+     "id": "ticket-20436",
+     "category": "billing",
+     "priority": "P1"
+    }
+   ]
+  },
+  {
+   "id": "6b34334e29d0008df8c467dc",
+   "ticket": {
+    "id": "00000000-0000-4000-8000-000000000007",
+    "body": "Our accountant needs our VAT number on the invoices. Could you add it and send us the last three again?",
+    "subject": "VAT number missing on invoice"
+   },
+   "count": 1,
+   "fingerprint": "00000000-0000-4000-8000-000000000007",
+   "firstSeenAt": "2026-12-29T21:47:16.903Z",
+   "isOpen": true,
+   "lastSeenAt": "2026-12-29T21:47:16.903Z",
+   "source": "ticket",
+   "status": "DONE",
+   "text": "VAT number missing on invoice\n\nOur accountant needs our VAT number on the invoices. Could you add it and send us the last three again?",
+   "tries": 1,
+   "actions": [],
+   "agreement": 1,
+   "classification": {
+    "reason": "The incident requests adding a VAT number to invoices, which is a billing-related detail and affects invoice content, but does not disrupt service or cause user blockage.",
+    "category": "billing",
+    "priority": "P2",
+    "llmConfidence": 0.98
+   },
+   "finalConfidence": 0.99,
+   "examples": [
+    {
+     "id": "ticket-25372",
+     "category": "billing",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-693",
+     "category": "billing",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-24532",
+     "category": "billing",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-2014",
+     "category": "billing",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-172",
+     "category": "billing",
+     "priority": "P1"
+    }
+   ]
+  },
+  {
+   "id": "6b34334d29d0008df8c467d1",
+   "fingerprint": "4eb07bd578aabf8f5d8f43a6b79b5d69ee6d704fd6f5816315bd545f1e8ddf76",
+   "isOpen": true,
+   "count": 6,
+   "firstSeenAt": "2026-12-29T21:44:16.903Z",
+   "lastSeenAt": "2026-12-29T21:44:36.903Z",
+   "source": "auth-api-1",
+   "status": "NEEDS_REVIEW",
+   "text": "SAML response rejected for tenant 4770: signing certificate expired",
+   "tries": 1,
+   "agreement": 0.2,
+   "classification": {
+    "reason": "The error involves authentication failure due to an expired certificate, which blocks user access and is a critical security and access issue.",
+    "category": "auth",
+    "priority": "P1",
+    "llmConfidence": 0.98
+   },
+   "finalConfidence": 0.59,
+   "reviewNotice": {
+    "tries": 1,
+    "isMock": true,
+    "sentAt": "2026-12-29T22:27:47.804Z"
+   },
+   "examples": [
+    {
+     "id": "ticket-3072",
+     "category": "auth",
+     "priority": "P3"
+    },
+    {
+     "id": "ticket-27910",
+     "category": "billing",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-5207",
+     "category": "outage",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-20840",
+     "category": "billing",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-16690",
+     "category": "bug",
+     "priority": "P1"
+    }
+   ]
+  },
+  {
+   "id": "6b34334e29d0008df8c467db",
+   "ticket": {
+    "id": "00000000-0000-4000-8000-000000000006",
+    "body": "The new login page looks different, and the invoice link on it is gone. Is that on purpose? Where do I find our invoices now?",
+    "subject": "Question about the login page and our invoice"
+   },
+   "count": 1,
+   "fingerprint": "00000000-0000-4000-8000-000000000006",
+   "firstSeenAt": "2026-12-29T21:42:16.903Z",
+   "isOpen": true,
+   "lastSeenAt": "2026-12-29T21:42:16.903Z",
+   "source": "ticket",
+   "status": "NEEDS_REVIEW",
+   "text": "Question about the login page and our invoice\n\nThe new login page looks different, and the invoice link on it is gone. Is that on purpose? Where do I find our invoices now?",
+   "tries": 1,
+   "agreement": 0,
+   "classification": {
+    "reason": "The incident involves a missing link on the login page, which affects user access to their account and related information, indicating a UI issue in authentication flow.",
+    "category": "auth",
+    "priority": "P2",
+    "llmConfidence": 0.98
+   },
+   "finalConfidence": 0.49,
+   "reviewNotice": {
+    "tries": 1,
+    "isMock": true,
+    "sentAt": "2026-12-29T22:27:47.790Z"
+   },
+   "examples": [
+    {
+     "id": "ticket-693",
+     "category": "billing",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-172",
+     "category": "billing",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-20227",
+     "category": "billing",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-25372",
+     "category": "billing",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-22616",
+     "category": "billing",
+     "priority": "P3"
+    }
+   ]
+  },
+  {
+   "id": "6b34334e29d0008df8c467da",
+   "ticket": {
+    "id": "00000000-0000-4000-8000-000000000005",
+    "body": "When I export more than about 500 rows, the CSV file ends in the middle of a line. Smaller exports are fine.",
+    "subject": "Export stops halfway"
+   },
+   "count": 1,
+   "fingerprint": "00000000-0000-4000-8000-000000000005",
+   "firstSeenAt": "2026-12-29T21:40:16.903Z",
+   "isOpen": true,
+   "lastSeenAt": "2026-12-29T21:40:16.903Z",
+   "source": "ticket",
+   "status": "DONE",
+   "text": "Export stops halfway\n\nWhen I export more than about 500 rows, the CSV file ends in the middle of a line. Smaller exports are fine.",
+   "tries": 1,
+   "actionTries": 1,
+   "actions": [
+    {
+     "type": "github_issue",
+     "isMock": true,
+     "sentAt": "2026-12-29T22:27:47.620Z"
+    }
+   ],
+   "agreement": 0.8,
+   "classification": {
+    "reason": "The export function works correctly for small datasets but fails inconsistently for larger ones, indicating a functional issue that affects usability but does not prevent full service operation.",
+    "category": "bug",
+    "priority": "P2",
+    "llmConfidence": 0.98
+   },
+   "finalConfidence": 0.89,
+   "examples": [
+    {
+     "id": "ticket-17786",
+     "category": "bug",
+     "priority": "P3"
+    },
+    {
+     "id": "ticket-16881",
+     "category": "bug",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-26567",
+     "category": "bug",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-27554",
+     "category": "bug",
+     "priority": "P3"
+    },
+    {
+     "id": "ticket-1590",
+     "category": "billing",
+     "priority": "P2"
+    }
+   ]
+  },
+  {
+   "id": "6b34334d29d0008df8c467d0",
+   "fingerprint": "7f08021a87694c59ade77dfbd92d2d9b0c6475d1f203ebdf73f47bf6ddc69318",
+   "isOpen": true,
+   "count": 8,
+   "firstSeenAt": "2026-12-29T21:37:16.903Z",
+   "lastSeenAt": "2026-12-29T21:37:44.903Z",
+   "source": "payments-api-1",
+   "status": "DONE",
+   "text": "Payment for order 3398 failed: gateway 10.0.147.186 returned 502",
+   "tries": 1,
+   "actionTries": 1,
+   "actions": [
+    {
+     "type": "slack",
+     "isMock": true,
+     "sentAt": "2026-12-29T22:27:47.600Z"
+    }
+   ],
+   "agreement": 1,
+   "classification": {
+    "reason": "A payment failure with a specific gateway is blocking transaction completion, which directly impacts billing and user ability to complete purchases.",
+    "category": "billing",
+    "priority": "P1",
+    "llmConfidence": 0.98
+   },
+   "finalConfidence": 0.99,
+   "examples": [
+    {
+     "id": "ticket-5071",
+     "category": "billing",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-16201",
+     "category": "billing",
+     "priority": "P3"
+    },
+    {
+     "id": "ticket-22983",
+     "category": "billing",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-7179",
+     "category": "billing",
+     "priority": "P3"
+    },
+    {
+     "id": "ticket-1877",
+     "category": "billing",
+     "priority": "P3"
+    }
+   ]
+  },
+  {
+   "id": "6b34334e29d0008df8c467d9",
+   "ticket": {
+    "id": "00000000-0000-4000-8000-000000000004",
+    "body": "We work at night. It would be great if the dashboard had a dark theme.",
+    "subject": "Dark mode, please"
+   },
+   "count": 1,
+   "fingerprint": "00000000-0000-4000-8000-000000000004",
+   "firstSeenAt": "2026-12-29T21:36:16.903Z",
+   "isOpen": true,
+   "lastSeenAt": "2026-12-29T21:36:16.903Z",
+   "source": "ticket",
+   "status": "NEEDS_REVIEW",
+   "text": "Dark mode, please\n\nWe work at night. It would be great if the dashboard had a dark theme.",
+   "tries": 1,
+   "agreement": 0.6,
+   "classification": {
+    "reason": "The incident requests a visual theme change for better usability during nighttime work, which is a non-essential enhancement to existing functionality.",
+    "category": "feature_request",
+    "priority": "P3",
+    "llmConfidence": 0.99
+   },
+   "finalConfidence": 0.795,
+   "reviewNotice": {
+    "tries": 1,
+    "isMock": true,
+    "sentAt": "2026-12-29T22:27:47.776Z"
+   },
+   "examples": [
+    {
+     "id": "ticket-12597",
+     "category": "feature_request",
+     "priority": "P3"
+    },
+    {
+     "id": "ticket-16735",
+     "category": "bug",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-17881",
+     "category": "feature_request",
+     "priority": "P3"
+    },
+    {
+     "id": "ticket-27257",
+     "category": "outage",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-13264",
+     "category": "feature_request",
+     "priority": "P2"
+    }
+   ]
+  },
+  {
+   "id": "6b34334e29d0008df8c467d8",
+   "ticket": {
+    "id": "00000000-0000-4000-8000-000000000003",
+    "body": "I got a new phone and the login codes still go to my old one, so I can't sign in to my account any more.",
+    "subject": "Locked out after changing phones"
+   },
+   "count": 1,
+   "fingerprint": "00000000-0000-4000-8000-000000000003",
+   "firstSeenAt": "2026-12-29T21:33:16.903Z",
+   "isOpen": true,
+   "lastSeenAt": "2026-12-29T21:33:16.903Z",
+   "source": "ticket",
+   "status": "NEEDS_REVIEW",
+   "text": "Locked out after changing phones\n\nI got a new phone and the login codes still go to my old one, so I can't sign in to my account any more.",
+   "tries": 1,
+   "agreement": 0.6,
+   "classification": {
+    "reason": "The issue involves login access being blocked due to a change in device, which relates to authentication and account access, but does not prevent core service functionality or cause data loss.",
+    "category": "auth",
+    "priority": "P2",
+    "llmConfidence": 0.98
+   },
+   "finalConfidence": 0.79,
+   "reviewNotice": {
+    "tries": 1,
+    "isMock": true,
+    "sentAt": "2026-12-29T22:27:47.763Z"
+   },
+   "examples": [
+    {
+     "id": "ticket-14428",
+     "category": "billing",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-15307",
+     "category": "auth",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-3072",
+     "category": "auth",
+     "priority": "P3"
+    },
+    {
+     "id": "ticket-14063",
+     "category": "auth",
+     "priority": "P3"
+    },
+    {
+     "id": "ticket-172",
+     "category": "billing",
+     "priority": "P1"
+    }
+   ]
+  },
+  {
+   "id": "6b34334e29d0008df8c467d7",
+   "ticket": {
+    "id": "00000000-0000-4000-8000-000000000002",
+    "body": "Since about nine this morning every page ends in an error for all forty of us. We can't take any orders.",
+    "subject": "Nobody in our office can open the app"
+   },
+   "count": 1,
+   "fingerprint": "00000000-0000-4000-8000-000000000002",
+   "firstSeenAt": "2026-12-29T21:31:16.903Z",
+   "isOpen": true,
+   "lastSeenAt": "2026-12-29T21:31:16.903Z",
+   "source": "ticket",
+   "status": "NEEDS_REVIEW",
+   "text": "Nobody in our office can open the app\n\nSince about nine this morning every page ends in an error for all forty of us. We can't take any orders.",
+   "tries": 1,
+   "agreement": 0.4,
+   "classification": {
+    "reason": "All users are unable to access the app and cannot perform critical functions like taking orders, indicating a widespread, immediate service failure that blocks core operations.",
+    "category": "outage",
+    "priority": "P0",
+    "llmConfidence": 0.98
+   },
+   "finalConfidence": 0.69,
+   "reviewNotice": {
+    "tries": 1,
+    "isMock": true,
+    "sentAt": "2026-12-29T22:27:47.746Z"
+   },
+   "examples": [
+    {
+     "id": "ticket-2633",
+     "category": "outage",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-5431",
+     "category": "auth",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-11874",
+     "category": "other",
+     "priority": "P3"
+    },
+    {
+     "id": "ticket-27257",
+     "category": "outage",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-22649",
+     "category": "feature_request",
+     "priority": "P2"
+    }
+   ]
+  },
+  {
+   "id": "6b34334c29d0008df8c467ce",
+   "fingerprint": "c6e0ce31a50364822d87abed5bddc1035c6a17e7b3d173d920586449c53f9cbe",
+   "isOpen": true,
+   "count": 40,
+   "firstSeenAt": "2026-12-29T21:28:16.903Z",
+   "lastSeenAt": "2026-12-29T21:30:52.903Z",
+   "source": "orders-api-1",
+   "status": "DONE",
+   "text": "Database query timed out after 1780 ms (connection 7222eda54019)",
+   "tries": 1,
+   "actionTries": 1,
+   "actions": [
+    {
+     "type": "github_issue",
+     "isMock": true,
+     "sentAt": "2026-12-29T22:27:47.557Z"
+    }
+   ],
+   "agreement": 0.8,
+   "classification": {
+    "reason": "A database query timing out is a functional issue that prevents data retrieval but does not stop the entire service from operating.",
+    "category": "bug",
+    "priority": "P2",
+    "llmConfidence": 0.98
+   },
+   "finalConfidence": 0.89,
+   "examples": [
+    {
+     "id": "ticket-19997",
+     "category": "bug",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-21146",
+     "category": "bug",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-22188",
+     "category": "bug",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-21822",
+     "category": "outage",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-12767",
+     "category": "bug",
+     "priority": "P1"
+    }
+   ]
+  },
+  {
+   "id": "6b34334d29d0008df8c467cf",
+   "fingerprint": "f3c3f6ee45d63a5b55d091ab6b6eacf4aec457d147b6879e4119e186bfcb6f5d",
+   "isOpen": true,
+   "count": 15,
+   "firstSeenAt": "2026-12-29T21:29:16.903Z",
+   "lastSeenAt": "2026-12-29T21:30:12.903Z",
+   "source": "orders-api-2",
+   "status": "DONE",
+   "text": "Database query timed out after 1780 ms (connection 7222eda54019)",
+   "tries": 1,
+   "actionTries": 1,
+   "actions": [
+    {
+     "type": "github_issue",
+     "isMock": true,
+     "sentAt": "2026-12-29T22:27:47.581Z"
+    }
+   ],
+   "agreement": 0.8,
+   "classification": {
+    "reason": "A database query timing out is a functional issue that prevents data retrieval but does not stop the system from operating, indicating a bug rather than a full outage.",
+    "category": "bug",
+    "priority": "P2",
+    "llmConfidence": 0.98
+   },
+   "finalConfidence": 0.89,
+   "examples": [
+    {
+     "id": "ticket-19997",
+     "category": "bug",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-21146",
+     "category": "bug",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-22188",
+     "category": "bug",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-21822",
+     "category": "outage",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-12767",
+     "category": "bug",
+     "priority": "P1"
+    }
+   ]
+  },
+  {
+   "id": "6b34334e29d0008df8c467d6",
+   "ticket": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "body": "Hello, my card statement shows two payments for the same invoice. Please refund one of them.",
+    "subject": "Charged twice for October"
+   },
+   "count": 1,
+   "fingerprint": "00000000-0000-4000-8000-000000000001",
+   "firstSeenAt": "2026-12-29T21:26:16.903Z",
+   "isOpen": true,
+   "lastSeenAt": "2026-12-29T21:26:16.903Z",
+   "source": "ticket",
+   "status": "DONE",
+   "text": "Charged twice for October\n\nHello, my card statement shows two payments for the same invoice. Please refund one of them.",
+   "tries": 1,
+   "actionTries": 1,
+   "actions": [
+    {
+     "type": "slack",
+     "isMock": true,
+     "sentAt": "2026-12-29T22:27:47.532Z"
+    }
+   ],
+   "agreement": 1,
+   "classification": {
+    "reason": "The incident describes a duplicate charge on a billing statement, which is a critical billing error affecting a user's payment record and requiring immediate correction.",
+    "category": "billing",
+    "priority": "P1",
+    "llmConfidence": 0.99
+   },
+   "finalConfidence": 0.995,
+   "examples": [
+    {
+     "id": "ticket-172",
+     "category": "billing",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-22975",
+     "category": "billing",
+     "priority": "P1"
+    },
+    {
+     "id": "ticket-2014",
+     "category": "billing",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-20949",
+     "category": "billing",
+     "priority": "P2"
+    },
+    {
+     "id": "ticket-23524",
+     "category": "billing",
+     "priority": "P1"
+    }
+   ]
+  }
+ ]
+}

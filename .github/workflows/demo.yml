@@ -1,0 +1,41 @@
+name: Demo
+
+# Publishes the dashboard with recorded incidents as a website that needs no server.
+on:
+  push:
+    branches: [main]
+    paths: ["signaldesk/dashboard/**", ".github/workflows/demo.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: demo
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    defaults:
+      run:
+        working-directory: signaldesk/dashboard
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: signaldesk/dashboard/package-lock.json
+      - run: npm ci
+      - run: npm run build:demo
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: signaldesk/dashboard/dist-demo
+      - id: deploy
+        uses: actions/deploy-pages@v5
