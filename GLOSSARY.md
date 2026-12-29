@@ -118,9 +118,21 @@ _Avoid_: Learned entry
 One of the 70 dataset tickets used only for the final comparison, scored against the dataset's own labels.
 _Avoid_: Sample, example
 
-**Threshold item**:
-One of the 35 dataset tickets used only to choose the threshold.
-_Avoid_: Validation sample, example
+**Tuning item**:
+One of the 35 dataset tickets used to try out changes, such as to the prompt. They chose the first threshold.
+_Avoid_: Threshold item, validation sample
+
+**Calibration item**:
+One of the 172 seed entries that choose the threshold, each hidden from its own search.
+_Avoid_: Training sample, threshold item
+
+**Holdout item**:
+One of the 172 other seed entries, hidden in the same way, that only show what the chosen threshold does.
+_Avoid_: Test item, validation sample
+
+**Caught**:
+Said of a wrong classification that is sent to a person because its final confidence is below the threshold.
+_Avoid_: Detected, rejected
 
 **Method**:
 One of the four ways of classifying that the evaluation compares: LLM only, vector RAG, keyword RAG and hybrid RAG. They differ only in how examples are found, if at all.

@@ -76,6 +76,12 @@ describe("with entries", () => {
     });
   });
 
+  it("leaves out hidden entries", async () => {
+    const found = await findExamples(db, embed, "Payment problem with my card", { hidden: ["payment"] });
+
+    expect(found.map(({ id }) => id).sort()).toEqual(["crash", "password"]);
+  });
+
   it.each([["punctuation only", "?!"], ["a very long text", "card payment ".repeat(20_000)]])(
     "copes with %s",
     async (_kind, text) => {

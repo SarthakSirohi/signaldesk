@@ -228,7 +228,7 @@ services:
     stop_grace_period: 15s
     environment:
       <<: *signaldesk-environment
-      THRESHOLD: ${THRESHOLD:-0.59}
+      THRESHOLD: ${THRESHOLD:-0.89}
       MOCK_MODE: ${MOCK_MODE:-true}
       SLACK_WEBHOOK_URL: ${SIGNALDESK_SLACK_WEBHOOK_URL:-}
       GITHUB_TOKEN: ${SIGNALDESK_GITHUB_TOKEN:-}

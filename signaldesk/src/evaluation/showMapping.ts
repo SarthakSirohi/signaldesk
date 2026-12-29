@@ -31,7 +31,7 @@ console.table(
   Object.fromEntries(
     CATEGORIES.map((category) => [
       category,
-      { threshold: countItems(category, "threshold"), test: countItems(category, "test") },
+      { tuning: countItems(category, "tuning"), test: countItems(category, "test") },
     ]),
   ),
 );

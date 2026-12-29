@@ -6,7 +6,7 @@ import type { SavedResults } from "./results.js";
 
 export interface MethodSteps {
   // Absent for a method without examples.
-  findExamples?: (text: string) => Promise<Example[]>;
+  findExamples?: (text: string, id: string) => Promise<Example[]>;
   classify: Classify;
 }
 
@@ -22,7 +22,7 @@ export async function evaluateItems(
     const startedAt = performance.now();
     const latencyMs = () => Math.round(performance.now() - startedAt);
 
-    const found = await findExamples?.(text);
+    const found = await findExamples?.(text, id);
     const examples = found?.map(({ id, category }) => ({ id, category }));
     try {
       const classification = await classify(text, found);

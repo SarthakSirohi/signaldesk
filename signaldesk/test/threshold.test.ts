@@ -1,5 +1,11 @@
-import { expect, it } from "vitest";
-import { chooseThreshold } from "../src/evaluation/threshold.js";
+import { describe, expect, it } from "vitest";
+import {
+  applyThreshold,
+  chooseThreshold,
+  likelyRange,
+  listThresholds,
+  NOT_ANSWERED,
+} from "../src/evaluation/threshold.js";
 
 // Items with the same final confidence, of which some are correct.
 const items = (finalConfidence: number, correct: number, wrong: number) => [
@@ -7,55 +13,53 @@ const items = (finalConfidence: number, correct: number, wrong: number) => [
   ...Array(wrong).fill({ finalConfidence, isCorrect: false }),
 ];
 
-it("chooses the lowest threshold at which at least 85% of the accepted items are correct", () => {
-  // From 0.9: 11/11. From 0.8: 17/20 = 85%. From 0.6: 18/25 = 72%.
-  const results = [...items(0.6, 1, 4), ...items(0.8, 6, 3), ...items(0.9, 11, 0)];
+describe("chooseThreshold", () => {
+  it("chooses the lowest threshold at which at least 95% of the accepted items are correct", () => {
+    // From 0.9: 60/60. From 0.8: 95/100 = 95%. From 0.6: 100/110 = 91%.
+    const results = [...items(0.6, 5, 5), ...items(0.8, 35, 5), ...items(0.9, 60, 0)];
 
-  expect(chooseThreshold(results)).toEqual({
-    threshold: 0.8,
-    accepted: 20,
-    correct: 17,
-    meetsTarget: true,
+    expect(chooseThreshold(results)).toEqual({
+      threshold: 0.8,
+      accepted: 100,
+      correct: 95,
+      wrong: 10,
+      caught: 5,
+    });
+  });
+
+  it("ignores a threshold that accepts too few items to be trusted", () => {
+    // From 0.9: 49/49. From 0.5: 49/60 = 82%.
+    expect(chooseThreshold([...items(0.5, 0, 11), ...items(0.9, 49, 0)])).toBeUndefined();
+  });
+
+  it("chooses nothing when no threshold is accurate enough", () => {
+    expect(chooseThreshold(items(0.9, 90, 10))).toBeUndefined();
   });
 });
 
-it("can choose a low threshold even when a higher one misses the target", () => {
-  // From 0.9: 8/10 = 80%. From 0.7: 18/20 = 90%.
-  expect(chooseThreshold([...items(0.7, 10, 0), ...items(0.9, 8, 2)])).toMatchObject({
-    threshold: 0.7,
-    meetsTarget: true,
+describe("an item without an answer", () => {
+  const results = [...items(0.9, 60, 0), ...items(NOT_ANSWERED, 0, 1)];
+
+  it("counts as wrong, and as caught by every threshold", () => {
+    expect(applyThreshold(results, 0)).toMatchObject({ accepted: 60, wrong: 1, caught: 1 });
+  });
+
+  it("is never offered as a threshold", () => {
+    expect(listThresholds(results).map(({ threshold }) => threshold)).toEqual([0.9]);
   });
 });
 
-it("ignores a threshold that accepts fewer than 10 items", () => {
-  // From 0.9: 9/9, but too few. From 0.5: 10/20 = 50%.
-  expect(chooseThreshold([...items(0.5, 1, 10), ...items(0.9, 9, 0)])).toEqual({
-    threshold: 0.5,
-    accepted: 20,
-    correct: 10,
-    meetsTarget: false,
+describe("likelyRange", () => {
+  it("matches published values of the Wilson interval", () => {
+    const [low, high] = likelyRange(81, 263);
+
+    expect(low).toBeCloseTo(0.2553, 3);
+    expect(high).toBeCloseTo(0.3662, 3);
   });
-});
 
-it("falls back to the most accurate threshold when none reaches 85%", () => {
-  // From 0.9: 7/10 = 70%. From 0.8: 16/20 = 80%. From 0.6: 16/25 = 64%.
-  const results = [...items(0.6, 0, 5), ...items(0.8, 9, 1), ...items(0.9, 7, 3)];
-
-  expect(chooseThreshold(results)).toEqual({
-    threshold: 0.8,
-    accepted: 20,
-    correct: 16,
-    meetsTarget: false,
+  it("stays between 0 and 1, even without any mistake", () => {
+    expect(likelyRange(50, 50)[1]).toBe(1);
+    expect(likelyRange(50, 50)[0]).toBeGreaterThan(0.9);
+    expect(likelyRange(0, 0)).toEqual([0, 1]);
   });
-});
-
-it("prefers the lower of two equally accurate thresholds, because it needs fewer reviews", () => {
-  expect(chooseThreshold([...items(0.6, 8, 2), ...items(0.9, 8, 2)])).toMatchObject({
-    threshold: 0.6,
-    accepted: 20,
-  });
-});
-
-it("refuses to choose from fewer than 10 items", () => {
-  expect(() => chooseThreshold(items(0.9, 9, 0))).toThrow(/at least 10/);
 });

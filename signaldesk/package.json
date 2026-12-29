@@ -10,10 +10,13 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --dir test",
+    "crash-test": "tsx src/crashTest/crashTest.ts",
+    "demo:record": "tsx src/evaluation/recordDemo.ts",
     "dataset:download": "tsx src/evaluation/downloadDataset.ts",
     "dataset:counts": "tsx src/evaluation/showMapping.ts",
     "evaluate": "tsx src/evaluation/evaluate.ts",
+    "labels": "tsx src/evaluation/checkLabels.ts",
     "savings": "tsx src/evaluation/measureSavings.ts",
     "knowledge:load": "tsx src/evaluation/loadKnowledgeBase.ts",
     "threshold": "tsx src/evaluation/findThreshold.ts"

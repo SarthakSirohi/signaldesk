@@ -31,7 +31,7 @@ describe("loadConfig", () => {
   });
 
   it("uses the chosen threshold when none is set", () => {
-    expect(loadConfig({ ...validEnv, THRESHOLD: undefined })).toMatchObject({ threshold: 0.59 });
+    expect(loadConfig({ ...validEnv, THRESHOLD: undefined })).toMatchObject({ threshold: 0.89 });
   });
 
   it.each(["", " ", "80", "-0.1", "high"])("rejects %j as a threshold", (THRESHOLD) => {

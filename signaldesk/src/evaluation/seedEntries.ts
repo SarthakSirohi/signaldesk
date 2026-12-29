@@ -7,9 +7,9 @@ import { meaningOverlapOf, overlapOf, wordsOf } from "./nearCopy.js";
 const MAX_PER_CATEGORY = 120;
 // Stricter than between evaluation items, because a leak would inflate the results (ADR 0007).
 const MAX_WORD_OVERLAP = 0.4;
-const MAX_MEANING_OVERLAP = 0.9;
+export const MAX_MEANING_OVERLAP = 0.9;
 
-interface ComparableText {
+export interface ComparableText {
   words: Set<string>;
   embedding: number[];
 }
@@ -73,7 +73,7 @@ export async function findNearCopies(
   return { exact, near };
 }
 
-function isNearCopy(a: ComparableText, b: ComparableText): boolean {
+export function isNearCopy(a: ComparableText, b: ComparableText): boolean {
   return (
     overlapOf(a.words, b.words) > MAX_WORD_OVERLAP ||
     meaningOverlapOf(a.embedding, b.embedding) > MAX_MEANING_OVERLAP

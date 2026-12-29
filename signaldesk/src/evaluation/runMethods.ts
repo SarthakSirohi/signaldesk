@@ -23,6 +23,7 @@ import { evaluateItems, type MethodSteps, withoutResult } from "./evaluateItems.
 import { type EvaluationItem, selectItems } from "./evaluationItems.js";
 import { MODEL_FOLDER, MONGODB_URI, RESULTS_FOLDER, readDataset } from "./files.js";
 import { openResults, type RunDetails, type SavedResults } from "./results.js";
+import { hiddenFor, selectReviewItems } from "./reviewItems.js";
 import { findNearCopies } from "./seedEntries.js";
 
 export interface Method {
@@ -56,8 +57,6 @@ export async function runMethods(
   limit?: number,
 ): Promise<FinishedRun> {
   const evaluationItems = selectItems(readTickets(await readDataset()));
-  const splitItems = evaluationItems.filter((item) => item.split === split);
-  const items = splitItems.slice(0, limit);
 
   const modelDigest = await checkOllama(config);
   const embed = await loadEmbedder(MODEL_FOLDER);
@@ -69,6 +68,10 @@ export async function runMethods(
   try {
     const { entries, ...knowledge } = await readSeedEntries(db);
     await checkForCopies(entries, evaluationItems, embed);
+    const splitItems = [...evaluationItems, ...selectReviewItems(entries)].filter(
+      (item) => item.split === split,
+    );
+    const items = splitItems.slice(0, limit);
     await createSearchIndexes(db);
     if ((await countSearchable(db, "seed")) < entries.length) {
       throw new Error("Some seed entries can't be searched yet; try again in a minute");
@@ -87,8 +90,9 @@ export async function runMethods(
       const saved = await openResults(join(RESULTS_FOLDER, file), run);
       const steps: MethodSteps = { classify };
       if (search) {
-        steps.findExamples = async (text) => {
-          const examples = await findExamples(db, embed, text, { search, origin: "seed" });
+        steps.findExamples = async (text, id) => {
+          const hidden = hiddenFor(id, entries);
+          const examples = await findExamples(db, embed, text, { search, origin: "seed", hidden });
           // Fewer would be scored as if the method were bad, when the search is broken.
           if (examples.length < EXAMPLE_COUNT) throw new Error("The search found too few examples");
           return examples;
@@ -117,7 +121,7 @@ async function runMethod(
 
   // The first call can be slow, such as when the model has to be loaded, so it is not counted.
   try {
-    await steps.classify(WARM_UP_TEXT, await steps.findExamples?.(WARM_UP_TEXT));
+    await steps.classify(WARM_UP_TEXT, await steps.findExamples?.(WARM_UP_TEXT, "warm-up"));
   } catch (error) {
     // Even an invalid reply has warmed up the model.
     if (!(error instanceof InvalidReplyError)) throw error;

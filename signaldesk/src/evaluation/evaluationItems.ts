@@ -3,15 +3,16 @@ import { CATEGORIES, type Category, type Priority } from "../classifier.js";
 import { type DatasetTicket, textOf } from "./dataset.js";
 import { overlapOf, wordsOf } from "./nearCopy.js";
 
-const THRESHOLD_TICKETS = 35;
+const TUNING_TICKETS = 35;
 const TOTAL_TICKETS = 105;
 // Two tickets are near copies when they share more than this part of all their words.
 const NEAR_COPY_SHARE = 0.6;
 
 export interface EvaluationItem {
   id: string;
-  // Threshold items choose the threshold. Test items are kept for the final comparison.
-  split: "threshold" | "test";
+  // Tuning items are for trying out changes, and test items for the final comparison of methods.
+  // Calibration items choose the threshold, and holdout items show what it does (reviewItems.ts).
+  split: "tuning" | "test" | "calibration" | "holdout";
   text: string;
   // The right answers, mapped from the dataset's own labels (ADR 0008).
   category: Category;
@@ -24,7 +25,7 @@ type LabelledTicket = DatasetTicket & { category: Category };
 export function selectItems(tickets: DatasetTicket[]): EvaluationItem[] {
   return pickEvenly(tickets).map((ticket, index) => ({
     id: ticket.id,
-    split: index < THRESHOLD_TICKETS ? "threshold" : "test",
+    split: index < TUNING_TICKETS ? "tuning" : "test",
     text: textOf(ticket),
     category: ticket.category,
     priority: ticket.priority,

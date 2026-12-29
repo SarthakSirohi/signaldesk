@@ -76,6 +76,13 @@ export interface Example {
   priority: Priority;
 }
 
+export interface FindOptions {
+  search?: SearchType;
+  origin?: Origin;
+  // IDs of entries to leave out, such as the ticket that is being evaluated.
+  hidden?: string[];
+}
+
 type FoundEntry = Omit<KnowledgeEntry, "embedding">;
 
 // Turns a text into numbers, so that texts with similar meanings get similar numbers.
@@ -118,14 +125,16 @@ export async function findExamples(
   db: Db,
   embed: Embed,
   text: string,
-  { search = "hybrid", origin }: { search?: SearchType; origin?: Origin } = {},
+  { search = "hybrid", origin, hidden = [] }: FindOptions = {},
 ): Promise<Example[]> {
   const rankings = await Promise.all([
     search === "keyword" ? [] : embed(text).then((vector) => searchByMeaning(db, vector, origin)),
     search === "vector" ? [] : searchByKeywords(db, text, origin),
   ]);
 
-  return fuseRankings(rankings, EXAMPLE_COUNT).map(({ _id, text, category, priority }) => ({
+  // Hidden before the merge, so that the others get the ranks they would have without these.
+  const visible = rankings.map((ranking) => ranking.filter(({ _id }) => !hidden.includes(_id)));
+  return fuseRankings(visible, EXAMPLE_COUNT).map(({ _id, text, category, priority }) => ({
     id: _id,
     text,
     category,

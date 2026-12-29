@@ -1,6 +1,9 @@
 import { z } from "zod";
 import type { SenderSettings } from "./senders.js";
 
+// Chosen with: npm run threshold. Also change it in docker-compose.yml and .env.example.
+export const DEFAULT_THRESHOLD = 0.89;
+
 const settingsSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535),
   MONGODB_URI: z.string().regex(/^mongodb:\/\//, "must start with mongodb://"),
@@ -8,9 +11,8 @@ const settingsSchema = z.object({
   OLLAMA_URL: z.url({ protocol: /^https?$/ }),
   OLLAMA_MODEL: z.string().regex(/^[^\s:]+:[^\s:]+$/, "must be name:tag, as shown by: ollama list"),
   MODEL_CACHE_DIR: z.string().min(1),
-  // The default was chosen with: npm run threshold. Also change it in docker-compose.yml.
   // An empty value is an error: read as the number 0, it would let every incident skip review.
-  THRESHOLD: z.string().regex(/\S/).pipe(z.coerce.number<string>().min(0).max(1)).default(0.59),
+  THRESHOLD: z.string().regex(/\S/).pipe(z.coerce.number<string>().min(0).max(1)).default(DEFAULT_THRESHOLD),
   MOCK_MODE: z.enum(["true", "false"]).default("true"),
 });
 

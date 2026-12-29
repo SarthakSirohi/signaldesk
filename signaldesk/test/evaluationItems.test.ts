@@ -25,14 +25,14 @@ const countByCategory = (split: string) =>
   );
 
 describe("selectItems", () => {
-  it("picks 35 threshold items and 70 test items, each once", () => {
-    expect(itemsIn("threshold")).toHaveLength(35);
+  it("picks 35 tuning items and 70 test items, each once", () => {
+    expect(itemsIn("tuning")).toHaveLength(35);
     expect(itemsIn("test")).toHaveLength(70);
     expect(new Set(items.map(({ id }) => id)).size).toBe(105);
   });
 
   it("spreads both evenly over the categories", () => {
-    expect(countByCategory("threshold")).toEqual([6, 6, 6, 6, 6, 5]);
+    expect(countByCategory("tuning")).toEqual([6, 6, 6, 6, 6, 5]);
     expect(countByCategory("test")).toEqual([12, 12, 12, 11, 11, 12]);
   });
 

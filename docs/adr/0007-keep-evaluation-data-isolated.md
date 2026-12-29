@@ -6,7 +6,7 @@ If evaluation items or close copies are searchable, retrieval becomes a lookup a
 
 - Evaluation searches only seed entries, so a review is never used as an example there. Reviews can still shift keyword rankings a little, because BM25 weighs words by how common they are in the whole index. Compare methods before reviews are added, or on a knowledge base without them.
 - A reviewed ticket may resemble an evaluation item. The check for leaked items therefore looks only at seed entries.
-- The threshold is chosen on 35 items, and the other 70 are used only for the final comparison.
+- 35 items are for trying out changes, and the other 70 are used only for the final comparison. The threshold was first chosen on the 35, and now on seed entries (ADR 0009).
 
 ## The near-copy rule
 

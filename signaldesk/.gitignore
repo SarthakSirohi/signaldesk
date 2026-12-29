@@ -1,3 +1,5 @@
 dist/
+dist-demo/
 data/*
 !data/README.md
+!data/results/

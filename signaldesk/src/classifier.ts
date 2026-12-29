@@ -7,7 +7,9 @@ export type Category = (typeof CATEGORIES)[number];
 export const PRIORITIES = ["P0", "P1", "P2", "P3"] as const;
 export type Priority = (typeof PRIORITIES)[number];
 
-// Shapes the LLM's reply and validates it. The LLM writes the fields in this order, reason first.
+// Shapes the LLM's reply and validates it. Ollama makes the LLM write the fields in alphabetical
+// order, so it chooses the category before it gives a reason. The other way round, equally many of
+// the 35 tuning items got the right category.
 export const classificationSchema = z.object({
   reason: z.string().min(1).max(300),
   category: z.enum(CATEGORIES),
