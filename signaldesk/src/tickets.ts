@@ -15,19 +15,23 @@ export const ticketSchema = submittedTicketSchema.extend({ id: z.uuid() });
 
 export type Ticket = z.output<typeof ticketSchema>;
 
-// Creates the ticket's own incident. Does nothing when that incident is already open.
+// Creates the ticket's own incident. Does nothing when it already exists, even if it has closed,
+// because Kafka can deliver a ticket again at any time.
 export async function createTicketIncident(db: Db, ticket: Ticket, now: Date): Promise<void> {
   const { id, subject, body } = ticket;
 
   try {
     await incidents(db).updateOne(
-      { fingerprint: id, isOpen: true },
+      { "ticket.id": id },
       {
         $setOnInsert: {
           ...newIncidentFields(now),
+          fingerprint: id,
+          isOpen: true,
           source: "ticket",
           text: `${subject}\n\n${body}`,
-          ticket,
+          "ticket.subject": subject,
+          "ticket.body": body,
           count: 1,
           lastSeenAt: now,
         },

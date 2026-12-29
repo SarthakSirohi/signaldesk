@@ -89,6 +89,25 @@ export async function findIncident(db: Db, id: string): Promise<WithId<Incident>
   return ObjectId.isValid(id) ? incidents(db).findOne({ _id: new ObjectId(id) }) : null;
 }
 
+export interface IncidentPage {
+  incidents: WithId<Incident>[];
+  // How many there are in total, on all pages.
+  total: number;
+}
+
+// Returns one page of incidents, most recently seen first.
+export async function listIncidents(
+  db: Db,
+  { status, limit, offset }: { status?: Incident["status"]; limit: number; offset: number },
+): Promise<IncidentPage> {
+  const filter = status ? { status } : {};
+  const [found, total] = await Promise.all([
+    incidents(db).find(filter).sort({ lastSeenAt: -1, _id: -1 }).skip(offset).limit(limit).toArray(),
+    incidents(db).countDocuments(filter),
+  ]);
+  return { incidents: found, total };
+}
+
 // The category and priority that count: the review's, or else the classification's.
 export function labelsOf(incident: { review?: Labels; classification?: Labels }) {
   return incident.review ?? incident.classification;
@@ -110,6 +129,17 @@ export async function createIndexes(db: Db): Promise<void> {
   await incidents(db).createIndex(
     { fingerprint: 1 },
     { name: "one_open_incident", unique: true, partialFilterExpression: { isOpen: true } },
+  );
+  // One incident per ticket, for good: a ticket that Kafka delivers again must not start another.
+  await incidents(db).createIndex(
+    { "ticket.id": 1 },
+    { name: "one_incident_per_ticket", unique: true, sparse: true },
+  );
+  // Lists incidents, newest first. The ID gives those with the same time a fixed order.
+  await incidents(db).createIndex({ lastSeenAt: -1, _id: -1 }, { name: "newest" });
+  await incidents(db).createIndex(
+    { status: 1, lastSeenAt: -1, _id: -1 },
+    { name: "newest_by_status" },
   );
   // The worker looks for an incident to claim every second.
   await incidents(db).createIndex({ status: 1, claimableAt: 1 }, { name: "claimable" });

@@ -54,6 +54,17 @@ describe("createTicketIncident", () => {
     expect(await allIncidents()).toMatchObject([{ count: 1, lastSeenAt: start }]);
   });
 
+  it("changes nothing when a ticket is delivered again after its incident closed", async () => {
+    const ticket = { id: "ticket-1", ...chargedTwice };
+    const later = new Date(start.getTime() + 10 * 60_000);
+    await createTicketIncident(db, ticket, start);
+    await closeQuietIncidents(db, later);
+
+    await createTicketIncident(db, ticket, later);
+
+    expect(await allIncidents()).toMatchObject([{ isOpen: false, count: 1, lastSeenAt: start }]);
+  });
+
   it("creates one incident when the same ticket is delivered many times at once", async () => {
     const ticket = { id: "ticket-1", ...chargedTwice };
     await Promise.all(Array.from({ length: 20 }, () => createTicketIncident(db, ticket, start)));
