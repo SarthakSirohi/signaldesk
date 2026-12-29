@@ -1,0 +1,18 @@
+{
+  "llmLatencyMs": 1000,
+  "ticketsPerSecond": {
+    "oneWorkerBefore": 0.9169264624977076,
+    "threeWorkers": 2.654710636540617,
+    "oneWorkerAfter": 0.9543502465404804
+  },
+  "crash": {
+    "tickets": 90,
+    "lost": 0,
+    "duplicated": 0,
+    "notDone": 0,
+    "withoutAction": 0,
+    "triedAgain": 2,
+    "llmCalls": 92,
+    "secondsUntilAllDone": 302
+  }
+}

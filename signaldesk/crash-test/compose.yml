@@ -1,0 +1,75 @@
+# A separate, throwaway copy of SignalDesk for the crash test. Only the LLM is a stand-in.
+# Started and removed by: npm run crash-test
+services:
+  kafka:
+    image: apache/kafka:4.1.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    healthcheck:
+      # Also creates the topic that belongs to the pipeline, which is not part of this test.
+      test:
+        - CMD-SHELL
+        - /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic logs --partitions 3 >/dev/null 2>&1
+      interval: 5s
+      timeout: 15s
+      retries: 20
+
+  mongodb:
+    image: mongodb/mongodb-atlas-local:8.0.37
+    hostname: mongodb
+    ports:
+      - "127.0.0.1:27019:27017"
+
+  llm:
+    # Builds the image that the services below use too.
+    image: signaldesk-crash-test
+    build: ..
+    command: ["node", "dist/crashTest/standInLlm.js"]
+    environment:
+      LATENCY_MS: "1000"
+    ports:
+      - "127.0.0.1:11435:11434"
+
+  init:
+    image: signaldesk-crash-test
+    command: ["node", "dist/init.js"]
+    environment: &environment
+      PORT: "8010"
+      MONGODB_URI: mongodb://mongodb:27017/signaldesk?directConnection=true
+      KAFKA_BROKER: kafka:9092
+      OLLAMA_URL: http://llm:11434
+      OLLAMA_MODEL: stand-in:1
+      MODEL_CACHE_DIR: /models
+    depends_on:
+      kafka:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+
+  api:
+    image: signaldesk-crash-test
+    environment: *environment
+    ports:
+      - "127.0.0.1:8011:8010"
+    depends_on:
+      init:
+        condition: service_completed_successfully
+
+  worker:
+    image: signaldesk-crash-test
+    command: ["node", "dist/worker.js"]
+    environment: *environment
+    volumes:
+      # The embedding model that the evaluation scripts downloaded.
+      - ../data/models:/models
+    depends_on:
+      init:
+        condition: service_completed_successfully
