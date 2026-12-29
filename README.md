@@ -4,13 +4,19 @@
 
 SignalDesk turns error logs and support tickets into incidents, and triages each one with an LLM that runs on your own computer. It acts on the results it is sure about, in Slack or as a GitHub Issue, and asks a person about the rest. Each review becomes an example for later incidents.
 
+**[Try the recorded demo](https://sarthaksirohi.github.io/signaldesk/)**: the real dashboard with incidents from a local run, without installing anything.
+
+[![The dashboard, with an incident that waits for a person](docs/images/dashboard.png)](https://sarthaksirohi.github.io/signaldesk/)
+
 It is built on top of my [distributed logging pipeline](https://github.com/SarthakSirohi/Distributed-Log-Ingestion-Pipeline), which is included here and [described below](#the-logging-pipeline). Everything runs locally and free of charge.
 
 **In short:**
 
 - **Similar past examples helped the LLM.** Its category matched the dataset's label on 90.0% of 70 test tickets, against 77.1% without examples.
 - **Grouping repeated errors saved 47.4% of the LLM calls** on a generated hour of error logs.
-- **Two parts are still weak:** the priority matched only 47.1% of the time, and the check that sends uncertain tickets to a person missed most of the wrong answers.
+- **It knows when to ask.** On 172 other tickets, it sent 23% to a person, and those included 9 of the 10 that the LLM got wrong.
+- **Killing workers lost nothing.** With 90 tickets sent, we killed 2 of 3 workers. Every ticket still ended as exactly one finished incident.
+- **One part is still weak:** the priority matched only 47.1% of the time, mostly because the dataset's priorities hardly follow from the text.
 
 The [results](#results) say what these numbers do and don't show.
 
@@ -91,6 +97,8 @@ If Ollama is unavailable on Linux, let containers reach it by starting it with `
 
 ## Try it
 
+Open the dashboard at http://localhost:8010 to submit tickets, follow incidents and review the uncertain ones. The same works from the command line.
+
 Submit a ticket, then look at its incident. The first one may have to wait until the worker has downloaded its embedding model.
 
 ```bash
@@ -126,7 +134,7 @@ See what the worker does with `docker compose logs -f signaldesk-worker`.
 | Endpoint | What it does |
 |---|---|
 | `POST /tickets` | Submits a ticket with a `subject` and a `body`. Answers 202 with its ID |
-| `GET /incidents` | Lists incidents, such as `?status=NEEDS_REVIEW` |
+| `GET /incidents` | Lists incidents, newest first, such as `?status=NEEDS_REVIEW&limit=20&offset=40`. Shows 50 by default and at most 100, with the `total` |
 | `GET /incidents/:id` | Shows one incident with its classification, examples, actions and errors |
 | `POST /incidents/:id/review` | Approves with `{}`, or corrects the `category`, the `priority` or both. Answers 409 unless the incident is NEEDS_REVIEW or FAILED. One that was never classified needs both |
 | `GET /stats` | Counts incidents by status and category, and compares signals (error logs and tickets) with incidents |
@@ -143,7 +151,7 @@ All results in this section come from saved runs on one computer:
 - **LLM:** `qwen3:4b-instruct` in Ollama, with `bge-small-en-v1.5` for embeddings
 - **Hardware:** AMD Ryzen 5 4600H, 15 GiB RAM, NVIDIA GeForce GTX 1650 with 4 GB
 
-The saved files are not in this repository, but you can [repeat the measurements](#repeating-the-measurements).
+The [saved results](signaldesk/data/results) hold every single answer, and you can [repeat the measurements](#repeating-the-measurements).
 
 ### Four ways to classify
 
@@ -160,15 +168,26 @@ Accuracy is the share of tickets whose category matched the dataset's label. Mac
 
 - **Examples helped.** Hybrid RAG got 10 tickets right that the LLM alone got wrong, and 1 the other way round. They cost about 2 seconds per ticket.
 - **Hybrid RAG is not proven to be the best.** The three RAG methods are only one ticket apart on the category, and 70 tickets can't separate them.
-- **Priority is weak.** Hybrid RAG matched 33 of 70. Always answering P2 would match 28, and the LLM alone did worse than that.
+- **Priority is weak, and mostly because of the labels.** Hybrid RAG matched 33 of 70. Always answering P2 would match 28, and the LLM alone did worse than that. The dataset's priorities hardly follow from the text: among the 645 examples, the 5 most similar tickets predict the category of a ticket 90.1% of the time, but its priority only 43.4%, when always answering P2 gives 38.0%.
 - **The LLM can't tell when it is wrong.** Without examples, it rated itself at least 0.95 sure on all 70 tickets, including the 16 that it got wrong. That is why the final confidence also uses the examples.
 - **"Right" and "wrong" mean the dataset's own label**, and some of those labels are wrong.
 
-### Choosing the threshold
+### When to ask a person
 
-The threshold of 0.59 was chosen on 35 other tickets. The rule was set beforehand: take the lowest threshold at which at least 10 tickets are accepted without review and at least 85% of those have the right category. At 0.59, all 35 were accepted, and 31 of them (88.6%) were right.
+An incident is only acted on without a review when its final confidence reaches the threshold. The threshold of 0.89 was chosen on 172 calibration tickets, by a rule set beforehand: the lowest one at which at least 95% of the accepted tickets have the right category. In effect, at least 4 of the 5 examples must agree with the LLM. Then it was measured once, on 172 holdout tickets that played no part in the choice:
 
-**So this threshold catches few mistakes.** On the 70 test tickets, it would have accepted 69, including 6 of the 7 with a wrong category. A higher threshold sends more incidents to a person and catches more mistakes. You can set one with `THRESHOLD` in `.env`. We did not pick a better one using the test tickets, because then they would no longer be a fair test.
+| On the 172 holdout tickets | First threshold (0.59) | Now (0.89) |
+|---|---|---|
+| Wrong categories caught | 1 of 10 | **9 of 10** |
+| Right category among the accepted | 94.7% | **99.2%** (likely range 95.9% to 99.9%) |
+| Sent to a person | 1.2% | 22.7% |
+
+- **It costs reviews.** Of the 39 holdout tickets that it sent to a person, the LLM had 30 right.
+- **On the 70 test tickets**, it caught all 7 wrong categories and sent 19 to a person.
+- **On the calibration tickets**, it caught 17 of 22. There were more wrong answers in that half, so expect results between the two.
+- **The first threshold failed for a reason.** It asked for 85% right, but the LLM is right about 90% of the time, so accepting everything already met it. [The decision record](docs/adr/0009-calibrate-the-review-check.md) also lists what else was tried.
+
+You can set another one with `THRESHOLD` in `.env`. A higher one catches more mistakes and needs more reviews.
 
 ### What grouping saves
 
@@ -185,14 +204,30 @@ The LLM is called once per incident, unless a call fails, so repeats of an error
 
 The savings come from error logs. Every ticket gets its own incident, so grouping saves nothing on tickets.
 
+### What happens when workers are killed
+
+We ran the real API, Kafka, databases and workers in containers, with a stand-in for the LLM that always takes 1 second:
+
+| | |
+|---|---|
+| 1 worker | 0.92 tickets a second, and 0.95 when measured again at the end |
+| 3 workers | 2.65 tickets a second |
+| Tickets sent before 2 of the 3 workers were killed | 90 |
+| **Lost, or turned into two incidents** | **0** |
+| Finished in the end | 90, after 5 minutes |
+
+The killed workers had each locked an incident. The last worker could only take those two over when their locks ran out after 5 minutes, which is why it took that long. Trying again cost 2 extra LLM calls. This was one run on one computer. With the real LLM, more workers only help if the computer can run more LLM calls at once.
+
 ### Repeating the measurements
 
 Run these in the inner `signaldesk/` folder, after [loading the knowledge base](#setup). Results are saved in its `data/results` folder.
 
 ```bash
 npm run evaluate   # the four methods, about half an hour
-npm run threshold  # the threshold
+npm run threshold  # the threshold, about 40 minutes
+npm run labels     # how far the text decides the labels, a few seconds
 npm run savings    # what grouping saves, a few seconds
+npm run crash-test # speed and killed workers, about 8 minutes, in its own containers
 npm test           # the tests; they need the containers, but not Ollama
 ```
 
@@ -206,12 +241,14 @@ npm test           # the tests; they need the containers, but not Ollama
 | [Free local models only](docs/adr/0004-free-local-models-only.md) | No budget for paid APIs, and tickets never leave the computer unless you turn on Slack or GitHub |
 | [Actions may be sent twice](docs/adr/0005-actions-may-be-sent-twice.md) | After a crash, a rare repeat is better than a message that is silently lost |
 | [Evaluation data is kept apart](docs/adr/0007-keep-evaluation-data-isolated.md) | If test tickets were in the knowledge base, the results would look better than they are |
+| [The review check is calibrated separately](docs/adr/0009-calibrate-the-review-check.md) | The LLM is always sure of itself, so only a measured threshold shows when to ask a person |
+| [The public demo is recorded](docs/adr/0010-publish-a-recorded-demo.md) | A live one would need a paid server and logins |
 | [The dataset's labels are the answers](docs/adr/0008-evaluate-against-dataset-labels.md) | They don't come from the LLM being tested, but some are wrong |
 
 ## Limitations
 
 - **The evaluation is small and synthetic.** It uses 70 tickets that appear to be generated. The examples come from the same dataset and share its habits, so they may help less on real tickets. Only tickets that clearly fit a category were used, so real ones may also be harder.
-- **Most wrong answers are not caught.** At the default threshold, a wrong category usually leads to an action without a review. See [choosing the threshold](#choosing-the-threshold).
+- **The review check was measured on familiar ground.** Its tickets come from the same dataset as the examples. Real ones may agree less often with their examples, and then more of them need review: of the 24 incidents in the [recorded demo](https://sarthaksirohi.github.io/signaldesk/), which we wrote ourselves, 12 went to a person. One that was too vague to tell, "Something is off with my account", was accepted as billing. After changing the LLM, the prompt or the examples, choose the threshold again.
 - **The benefit of reviews is not measured.** The evaluation leaves review entries out on purpose. In one live try, a review did change how a similar ticket was classified.
 - **Error logs and P0 were not evaluated**, because the dataset has neither. The knowledge base has no error logs either, so more of them may need review.
 - **Priority is often wrong**, so check it before relying on it to wake somebody up.
@@ -281,6 +318,7 @@ More about the pipeline: [architecture](documentation/ARCHITECTURE.md), [API ref
 ## Tech stack
 
 - **SignalDesk:** TypeScript, Node.js, Express, Zod, KafkaJS, MongoDB Atlas Local (vector and keyword search), Ollama, Transformers.js, Vitest
+- **Dashboard:** React, TypeScript, Vite, Testing Library
 - **Pipeline:** Node.js, Express, KafkaJS, MongoDB with Mongoose, Mocha, k6
 - **Both:** Apache Kafka, Docker Compose
 
